@@ -14,6 +14,7 @@ export interface BlockWahl {
   maske?: number;
   unsichtbar?: boolean;
   ton?: number;
+  rund?: BlockBild['rund'];
 }
 
 export interface LampenWahl {
@@ -51,9 +52,20 @@ export function farbeLinear(hex: string): Vek {
   return [srgbNachLinear(((n >> 16) & 255) / 255), srgbNachLinear(((n >> 8) & 255) / 255), srgbNachLinear((n & 255) / 255)];
 }
 
+function kreis(a: number, b: number, radius: number, ecken: number): [number, number][] {
+  const punkte: [number, number][] = [];
+  for (let i = 0; i < ecken; i++) {
+    const w = ((i + 0.5) / ecken) * TAU;
+    punkte.push([a + cos(w) * radius, b + sin(w) * radius]);
+  }
+  return punkte;
+}
+
 const STANDARD_STIMMUNG: Stimmung = {
   mondRichtung: [-0.42, -0.78, -0.46],
-  mondFarbe: farbeLinear('#7f9cd8'),
+  mondFarbe: farbeLinear('#a9c0ee'),
+  mondStaerke: 0.3,
+  himmelStaerke: 0.1,
   himmelFarbe: farbeLinear('#1a2742'),
   dunstFarbe: farbeLinear('#0d1626'),
   dunstWeite: 140,
@@ -78,7 +90,7 @@ export class Bau {
   form(form: Konvex, stoff: Stoff, w: BlockWahl = {}): number {
     const nr = this.bloecke.length;
     this.bloecke.push({ form, material: stoffMaterial(w.oben ?? stoff), maske: w.maske ?? MASKE_ALLES, glas: -1 });
-    this.bilder.push({ oben: w.oben ?? stoff, unten: w.unten ?? stoff, seite: stoff, sichtbar: w.unsichtbar !== true, ton: w.ton ?? 1 });
+    this.bilder.push({ oben: w.oben ?? stoff, unten: w.unten ?? stoff, seite: stoff, sichtbar: w.unsichtbar !== true, ton: w.ton ?? 1, rund: w.rund ?? null });
     return nr;
   }
 
@@ -124,13 +136,19 @@ export class Bau {
     return this.huelle(punkte, stoff, w);
   }
 
-  zylinder(cx: number, cz: number, radius: number, y0: number, y1: number, stoff: Stoff, ecken = 12, w: BlockWahl = {}): number {
-    const grundriss: [number, number][] = [];
-    for (let i = 0; i < ecken; i++) {
-      const a = ((i + 0.5) / ecken) * TAU;
-      grundriss.push([cx + cos(a) * radius, cz + sin(a) * radius]);
+  /** Stehender Zylinder. */
+  zylinder(cx: number, cz: number, radius: number, y0: number, y1: number, stoff: Stoff, ecken = 16, w: BlockWahl = {}): number {
+    return this.prisma(kreis(cx, cz, radius, ecken), y0, y1, stoff, { rund: { achse: 1, mitte: [cx, 0, cz] }, ...w });
+  }
+
+  /** Liegender Zylinder entlang x oder z. (quer, y) ist die Mittelachse. */
+  walze(achse: 'x' | 'z', quer: number, y: number, radius: number, von: number, bis: number, stoff: Stoff, ecken = 16, w: BlockWahl = {}): number {
+    const punkte: Punkt[] = [];
+    for (const [q, h] of kreis(quer, y, radius, ecken)) {
+      if (achse === 'x') punkte.push([von, h, q], [bis, h, q]);
+      else punkte.push([q, h, von], [q, h, bis]);
     }
-    return this.prisma(grundriss, y0, y1, stoff, w);
+    return this.huelle(punkte, stoff, { rund: { achse: achse === 'x' ? 0 : 2, mitte: achse === 'x' ? [0, y, quer] : [quer, y, 0] }, ...w });
   }
 
   /** Massive Rampe, die in `richtung` von y0 auf y1 ansteigt. `boden` ist die Unterkante. */

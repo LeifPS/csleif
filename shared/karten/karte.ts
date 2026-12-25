@@ -18,6 +18,8 @@ export interface BlockBild {
   sichtbar: boolean;
   /** Helligkeitsfaktor der Oberfläche, für Abwechslung zwischen gleichen Stoffen. */
   ton: number;
+  /** Mantelflächen runder Körper werden weich schattiert: Richtung der Mittelachse und ein Punkt darauf. */
+  rund: { achse: 0 | 1 | 2; mitte: Vek } | null;
 }
 
 export type LampenArt = 'roehre' | 'strahler' | 'haengelampe' | 'wandlampe' | 'mast' | 'neon' | 'signal';
@@ -86,7 +88,11 @@ export interface KameraPunkt {
 /** Umgebungslicht und Himmel. Farben linear. */
 export interface Stimmung {
   mondRichtung: Vek;
+  /** Farbe von Mond- und Himmelslicht auf den Flächen. */
   mondFarbe: Vek;
+  mondStaerke: number;
+  himmelStaerke: number;
+  /** Farbe des sichtbaren Himmels. */
   himmelFarbe: Vek;
   dunstFarbe: Vek;
   /** Entfernung, bei der der Dunst die Hälfte der Farbe übernimmt. */

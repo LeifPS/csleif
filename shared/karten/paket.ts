@@ -1,5 +1,5 @@
-/** Fertig berechnete Karte: Dreiecke mit Lichtpixeln. Entsteht mit `npm run karten`, der Client lädt nur noch. */
-export interface PaketKopf {
+/** Kopf einer fertig berechneten Karte. Entsteht mit `npm run karten`, der Client lädt nur noch. */
+export interface KartenKopf {
   karte: string;
   /** Prüfsumme der Karte, aus der das Paket entstand. Ein Test schlägt an, wenn beide auseinanderlaufen. */
   summe: number;
@@ -7,50 +7,44 @@ export interface PaketKopf {
   lichtHoehe: number;
   ecken: number;
   dreiecke: number;
-  /** Zeichenbereiche nach Art. */
-  gruppen: { art: string; ab: number; anzahl: number }[];
-  /** Name, Beginn und Länge jedes Datenblocks in Bytes. */
-  teile: { name: string; ab: number; laenge: number }[];
+  /** Zeichenbereiche nach Art, in Einträgen der Eckenliste. */
+  gruppen: { art: FlaechenArt; ab: number; anzahl: number }[];
+  /** Raster des Umgebungslichts für Figuren: erster Punkt, Abstand und Anzahl je Achse. */
+  raster: { min: [number, number, number]; zelle: [number, number, number]; zahl: [number, number, number] };
 }
 
-/** Lichtpixel sind quadratisch gestaucht, damit dunkle Stellen fein abgestuft bleiben: Wert = (x / 255)² * Skala. */
+/** Undurchsichtig, ausgestanzt (Gitterrost, Laub) oder durchsichtig. */
+export type FlaechenArt = 'fest' | 'gitter' | 'glas' | 'laub' | 'wasser';
+
+/**
+ * Lichtwerte sind quadratisch gestaucht, damit dunkle Stellen fein abgestuft bleiben: Wert = (x / 255)² * Skala.
+ */
 export const GEWICHT_SKALA = 6;
 export const REST_SKALA = 2;
 
-export interface Paket {
-  kopf: PaketKopf;
-  teil(name: string): Uint8Array<ArrayBuffer>;
-}
+/** Raumarten in der Reihenfolge ihrer Kennzahl im Raster. */
+export const RAUM_ARTEN = ['frei', 'gasse', 'raum', 'halle', 'gang'] as const;
 
-export function packe(kopf: Omit<PaketKopf, 'teile'>, teile: Record<string, Uint8Array>): Uint8Array<ArrayBuffer> {
-  const liste: PaketKopf['teile'] = [];
-  let ab = 0;
-  for (const [name, daten] of Object.entries(teile)) {
-    liste.push({ name, ab, laenge: daten.length });
-    ab += (daten.length + 3) & ~3;
-  }
-  const text: number[] = [];
-  for (const z of JSON.stringify({ ...kopf, teile: liste })) text.push(z.charCodeAt(0) & 127);
-  while (text.length % 4 !== 0) text.push(32);
-  const aus = new Uint8Array(4 + text.length + ab);
-  new DataView(aus.buffer).setUint32(0, text.length, true);
-  aus.set(text, 4);
-  Object.values(teile).forEach((daten, i) => aus.set(daten, 4 + text.length + liste[i]!.ab));
+/**
+ * Ersetzt jeden Bildwert durch den Fehler einer Vorhersage aus links, oben und links oben.
+ * Weiche Lichtbilder bestehen danach fast nur aus kleinen Zahlen und lassen sich viel besser packen.
+ */
+export function glaetteBild(b: Uint8Array, breite: number, kanaele: number): Uint8Array<ArrayBuffer> {
+  const aus = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) aus[i] = b[i]! - vorhersage(b, i, breite * kanaele, kanaele);
   return aus;
 }
 
-export function entpacke(roh: Uint8Array): Paket {
-  const laenge = new DataView(roh.buffer, roh.byteOffset, roh.byteLength).getUint32(0, true);
-  let text = '';
-  for (let i = 0; i < laenge; i++) text += String.fromCharCode(roh[4 + i]!);
-  const kopf = JSON.parse(text) as PaketKopf;
-  return {
-    kopf,
-    teil(name) {
-      const t = kopf.teile.find((x) => x.name === name);
-      if (t === undefined) throw new Error(`Im Kartenpaket fehlt ${name}`);
-      const ab = 4 + laenge + t.ab;
-      return roh.slice(ab, ab + t.laenge);
-    },
-  };
+export function entglaetteBild(b: Uint8Array, breite: number, kanaele: number): void {
+  for (let i = 0; i < b.length; i++) b[i] = b[i]! + vorhersage(b, i, breite * kanaele, kanaele);
+}
+
+function vorhersage(b: Uint8Array, i: number, zeile: number, kanaele: number): number {
+  const l = i % zeile >= kanaele ? b[i - kanaele]! : 0;
+  const o = i >= zeile ? b[i - zeile]! : 0;
+  const lo = i % zeile >= kanaele && i >= zeile ? b[i - zeile - kanaele]! : 0;
+  // Median aus links, oben und der Ebene durch alle drei
+  if (lo >= Math.max(l, o)) return Math.min(l, o);
+  if (lo <= Math.min(l, o)) return Math.max(l, o);
+  return l + o - lo;
 }

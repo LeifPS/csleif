@@ -4,7 +4,10 @@ import type { Karte, Lampe } from '../../shared/karten/karte.ts';
 import { ALLE_STOFFE, stoffArt } from '../../shared/karten/stoffe.ts';
 import { Blockwelt, MASKE_ALLES, leereTreffer, neuerTreffer, type Block } from '../../shared/welt/kollision.ts';
 
-/** Platz eines Stücks im Lichtbild, ohne Rand. */
+/**
+ * Platz eines Stücks im Lichtbild, ohne Rand. Die äußeren Lichtpixel liegen genau auf den Kanten des Stücks:
+ * So rechnen Nachbarstücke dort mit denselben Punkten und es entsteht keine sichtbare Naht.
+ */
 export interface Platz {
   x: number;
   y: number;
@@ -12,7 +15,7 @@ export interface Platz {
   h: number;
   u0: number;
   v0: number;
-  /** Lichtpixel je Meter. */
+  /** Lichtpixel je Meter: Pixel x liegt bei u0 + x / dichteU. */
   dichteU: number;
   dichteV: number;
 }
@@ -65,7 +68,65 @@ export class Szene {
     });
   }
 
-  private schluessel(block: number, n: readonly [number, number, number]): number {
+  /** Normale für die Beleuchtung: auf runden Körpern weich, sonst die der Fläche. */
+  normale(s: Flaechenstueck, x: number, y: number, z: number, aus: Float64Array): void {
+    const rund = this.karte.bilder[s.block]!.rund;
+    aus[0] = s.n[0];
+    aus[1] = s.n[1];
+    aus[2] = s.n[2];
+    if (rund === null || Math.abs(s.n[rund.achse]) > 0.5) return;
+    const d = [x - rund.mitte[0], y - rund.mitte[1], z - rund.mitte[2]];
+    d[rund.achse] = 0;
+    const l = Math.sqrt(d[0]! * d[0]! + d[1]! * d[1]! + d[2]! * d[2]!);
+    if (l < 1e-6) return;
+    for (let i = 0; i < 3; i++) aus[i] = d[i]! / l;
+  }
+
+  /**
+   * Freie Außenkanten der ganzen Blockfläche als Schranken u0, v0, u1, v1. Dort bekommt die Fläche im Bild eine
+   * gebrochene Kante. Seiten, die an etwas anstoßen oder bündig weitergehen, liegen im Unendlichen.
+   */
+  kanten(s: Flaechenstueck): [number, number, number, number] {
+    const WEIT = 1e4;
+    const aus: [number, number, number, number] = [-WEIT, -WEIT, WEIT, WEIT];
+    if (this.karte.bilder[s.block]!.rund !== null) return aus;
+    const f = this.karte.bloecke[s.block]!.form.flaechen[this.schluessel(s.block, s.n) & 255]!;
+    if (f.ecken.length !== 12) return aus;
+    const uv: [number, number][] = [];
+    for (let i = 0; i < 12; i += 3) {
+      const x = f.ecken[i]!;
+      const y = f.ecken[i + 1]!;
+      const z = f.ecken[i + 2]!;
+      uv.push([x * s.t[0] + y * s.t[1] + z * s.t[2], x * s.b[0] + y * s.b[1] + z * s.b[2]]);
+    }
+    const u0 = Math.min(...uv.map((p) => p[0]));
+    const u1 = Math.max(...uv.map((p) => p[0]));
+    const v0 = Math.min(...uv.map((p) => p[1]));
+    const v1 = Math.max(...uv.map((p) => p[1]));
+    if (u1 - u0 < 0.02 || v1 - v0 < 0.02) return aus;
+    const eckig = uv.every((p) => (p[0] - u0 < 1e-3 || u1 - p[0] < 1e-3) && (p[1] - v0 < 1e-3 || v1 - p[1] < 1e-3));
+    if (!eckig) return aus;
+    const luft = 0.02;
+    const frei = (u: number, v: number): boolean => {
+      for (const h of [luft, -luft]) {
+        const p = ort(s, u, v);
+        if (this.dicht.ueberlappung(p[0] + s.n[0] * h, p[1] + s.n[1] * h, p[2] + s.n[2] * h, 0.004, 0.004, 0.004, MASKE_ALLES, null) >= 0) return false;
+      }
+      return true;
+    };
+    const pruefe = (stelle: (t: number) => [number, number]): boolean => {
+      let zahl = 0;
+      for (let i = 0; i < 7; i++) if (frei(...stelle((i + 0.5) / 7))) zahl++;
+      return zahl >= 5;
+    };
+    if (pruefe((t) => [u0 - luft, v0 + (v1 - v0) * t])) aus[0] = u0;
+    if (pruefe((t) => [u0 + (u1 - u0) * t, v0 - luft])) aus[1] = v0;
+    if (pruefe((t) => [u1 + luft, v0 + (v1 - v0) * t])) aus[2] = u1;
+    if (pruefe((t) => [u0 + (u1 - u0) * t, v1 + luft])) aus[3] = v1;
+    return aus;
+  }
+
+  schluessel(block: number, n: readonly [number, number, number]): number {
     const f = this.karte.bloecke[block]!.form.flaechen;
     let beste = 0;
     let wert = -2;
@@ -165,9 +226,9 @@ export class Szene {
         v0 = Math.min(v0, s.ecken[k + 1]!);
         v1 = Math.max(v1, s.ecken[k + 1]!);
       }
-      const w = Math.max(2, Math.ceil((u1 - u0) * dichte));
-      const h = Math.max(2, Math.ceil((v1 - v0) * dichte));
-      this.plaetze.push({ x: 0, y: 0, w, h, u0, v0, dichteU: w / Math.max(0.01, u1 - u0), dichteV: h / Math.max(0.01, v1 - v0) });
+      const w = Math.max(2, Math.ceil((u1 - u0) * dichte) + 1);
+      const h = Math.max(2, Math.ceil((v1 - v0) * dichte) + 1);
+      this.plaetze.push({ x: 0, y: 0, w, h, u0, v0, dichteU: (w - 1) / Math.max(1e-3, u1 - u0), dichteV: (h - 1) / Math.max(1e-3, v1 - v0) });
       return i;
     });
     reihe.sort((a, b) => this.plaetze[b]!.h - this.plaetze[a]!.h || this.plaetze[b]!.w - this.plaetze[a]!.w || a - b);
@@ -189,6 +250,10 @@ export class Szene {
     this.hoehe = Math.ceil((y + zeile) / 64) * 64;
   }
 
+  imBlock(x: number, y: number, z: number): boolean {
+    return this.dicht.ueberlappung(x, y, z, 0.05, 0.05, 0.05, MASKE_ALLES, null) >= 0;
+  }
+
   /** Anteil des Lichts, der auf der Strecke durchkommt. */
   durchlass(ax: number, ay: number, az: number, bx: number, by: number, bz: number): number {
     if (!this.dicht.streckeFrei(ax, ay, az, bx, by, bz, MASKE_ALLES, null)) return 0;
@@ -200,10 +265,11 @@ export class Szene {
   }
 
   /** Nächste lichtdichte Fläche entlang eines Strahls. Gibt den Lichtpixel zurück, -1 ohne Treffer, -2 bei unbekannter Fläche. */
-  triff(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, weit: number, aus: { stueck: number }): number {
+  triff(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, weit: number, aus: { stueck: number; weite: number }): number {
     const t = this.t;
     leereTreffer(t);
     this.dicht.fahreKasten(ox, oy, oz, ox + dx * weit, oy + dy * weit, oz + dz * weit, 0, 0, 0, MASKE_ALLES, null, t);
+    aus.weite = weit * t.anteil;
     if (t.block < 0) return -1;
     const block = this.dichtUrsprung[t.block]!;
     const px = ox + dx * weit * t.anteil;
@@ -214,8 +280,8 @@ export class Szene {
       const u = px * s.t[0] + py * s.t[1] + pz * s.t[2];
       const v = px * s.b[0] + py * s.b[1] + pz * s.b[2];
       const p = this.plaetze[i]!;
-      const x = Math.floor((u - p.u0) * p.dichteU);
-      const y = Math.floor((v - p.v0) * p.dichteV);
+      const x = Math.round((u - p.u0) * p.dichteU);
+      const y = Math.round((v - p.v0) * p.dichteV);
       if (x < 0 || y < 0 || x >= p.w || y >= p.h) continue;
       if (!inPoly(s.ecken, u, v, 0.02)) continue;
       aus.stueck = i;
