@@ -495,15 +495,17 @@ function klettere(s: Spieler, u: BewegungsUmgebung, nr: number, vor: number, sei
   const tz = l.nx;
   const rechtsX = cos(s.gier);
   const rechtsZ = -sin(s.gier);
-  const quer = seit * (rechtsX * tx + rechtsZ * tz >= 0 ? 1 : -1);
+  // Wer beim Klettern nicht seitlich lenkt, rutscht zur Mitte. So bleibt oben niemand am Geländer hängen.
+  const zurMitte = ((l.min[0] + l.max[0]) / 2 - s.x) * tx + ((l.min[2] + l.max[2]) / 2 - s.z) * tz;
+  const quer = seit !== 0 ? seit * (rechtsX * tx + rechtsZ * tz >= 0 ? 1 : -1) * tempo * 0.6 : vor !== 0 ? klemme(zurMitte / TAKT, -b.leiterZurMitte, b.leiterZurMitte) : 0;
   // Bis die Füße oben sind, hält die Leiter selbst: Auch frei stehende, ohne Wand dahinter, tragen.
   const kante = l.max[1] - LEITER_UEBERSTAND;
   const oben = s.y >= kante - 0.02;
   const frei = oben ? Infinity : Math.max(-3, (vorDerWand(s, l) - kasten.halb - 0.005) / TAKT);
   // Sind die Füße oben, steigt man nach vorn auf die Kante, statt weiter in die Höhe zu klettern.
   const zuWand = Math.min(hoch > 0 ? (oben ? tempo : 1.8) : 0.4, frei);
-  s.vx = tx * quer * tempo * 0.6 - l.nx * zuWand;
-  s.vz = tz * quer * tempo * 0.6 - l.nz * zuWand;
+  s.vx = tx * quer - l.nx * zuWand;
+  s.vz = tz * quer - l.nz * zuWand;
   s.vy = hoch > 0 ? klemme((kante + 0.06 - s.y) / TAKT, 0, hoch * tempo) : hoch * tempo;
   s.amBoden = false;
   const vorY = s.y;

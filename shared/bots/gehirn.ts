@@ -100,6 +100,7 @@ export class Gehirn {
   private uebergang: WegPunkt | null = null;
   private uebergangBis = 0;
   private festX = 0;
+  private festY = 0;
   private festZ = 0;
   private festTakt = 0;
   private festZahl = 0;
@@ -735,7 +736,9 @@ export class Gehirn {
     this.festTakt = sim.takt;
     this.festX = s.x;
     this.festZ = s.z;
-    if (dx * dx + dz * dz > 0.35 || s.leiter >= 0) {
+    const dy = s.y - this.festY;
+    this.festY = s.y;
+    if (dx * dx + dz * dz > 0.35 || dy * dy > 0.35) {
       this.festZahl = 0;
       return;
     }

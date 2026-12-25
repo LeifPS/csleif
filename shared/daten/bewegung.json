@@ -28,6 +28,7 @@
   "leiterTempo": 2.9,
   "leiterTempoLeise": 1.5,
   "leiterAbsprung": 3.2,
+  "leiterZurMitte": 0.9,
   "genauTempo": 1.68,
   "trefferTempoFaktor": 0.55,
   "trefferTempoErholung": 0.5,

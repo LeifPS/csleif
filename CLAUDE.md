@@ -11,6 +11,11 @@ npm test           # alle Tests
 npm run typen      # TypeScript für shared, client, server, tests
 npm run build      # Client nach dist/
 npm run karten     # Kartenlicht backen (30 s, mit `-- --schnell` 4 s), nach jeder Änderung an einer Karte
+npm run nav        # Navigationsnetz bauen, nach jeder Änderung an einer Karte
+npm run plan       # Minikarte und Grundriss in docs/karten/, nach `nav`
+npm run modelle    # Figuren und Waffen backen, nach jeder Änderung unter tools/modelle oder tools/form
+npm run symbole    # Waffensymbole aus den Modellen, nach `modelle`
+npm run partien -- --zahl 48 --stufen 1,1   # Bots gegeneinander, mit Auswertung
 npm run server     # Worker und Durable Object lokal (wrangler dev)
 ```
 
@@ -24,9 +29,13 @@ npm run server     # Worker und Durable Object lokal (wrangler dev)
   - `welt/` – konvexe Blöcke, BVH, Kasten- und Strahltests
   - `karten/` – Baukasten und Karten
   - `sim/` – Simulation im 60-Hz-Takt; `rechneSpieler` nutzt auch die Vorhersage im Client
-  - `netz/` – Binärprotokoll
+  - `nav/` – Navigationsnetz und Wegsuche, `bots/` – Gehirn je Figur, Truppe je Mannschaft, Einkauf
+  - `netz/` – Binärprotokoll und Klient (Vorhersage, Uhr)
   - `raum/` – Host für ein Spiel, unabhängig vom Transport (Worker, Durable Object, Test)
 - `client/` – Darstellung, Eingabe, Ton, Oberfläche. Spricht nur über Nachrichten mit dem Raum, auch offline
+  - `src/bild/` Karte und Licht, `src/figur/` Figuren und Waffen, `src/ton/` Synthese und Raumklang, `src/spiel/` Ablauf, `src/oberflaeche/` Preact
+  - `erzeugt/` – gebackene Pakete, gehören ins Repo
+- `tools/` – alles, was backt oder misst: `licht/`, `nav/`, `form/` und `modelle/` (Baukasten und Modelle), `partien/`
 - `server/` – Cloudflare Worker und Durable Object
 
 ## Regeln
@@ -40,6 +49,7 @@ npm run server     # Worker und Durable Object lokal (wrangler dev)
 - Kein Blut. Gegner müssen auch im Dunkeln lesbar sein. Im HUD bleibt oben links frei.
 - Keine Platzhalter, die fertig aussehen. Fehlendes steht in `PLAN.md`.
 - Prüfbilder: `/?ansicht=<karte>` zeigt eine Karte ohne Spiel, `window.ansicht.zeige(x, y, z, gier, neigung)` stellt die Kamera, `&webgl` erzwingt WebGL2.
+- Laufendes Spiel prüfen: `/?pruefen` legt `window.pruefung = { ablauf, ui }` offen und erlaubt offline kürzere Phasen.
 - Sichtbare Änderungen mit Playwright starten, Screenshot ansehen, Konsole prüfen.
 - Direkt auf `main` pushen, keine Pull Requests. Commits beginnen mit `Major:`, `Großes Update:`, `Kleines Update:` oder `Patch:` – gemessen daran, wie viel neu für den Spieler ist.
 - Ehrlich berichten, was getestet ist und was nicht.

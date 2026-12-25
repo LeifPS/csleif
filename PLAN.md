@@ -17,40 +17,41 @@ Entscheidungen mit Begründung in [`ENTSCHEIDUNGEN.md`](ENTSCHEIDUNGEN.md).
 - [x] Binärprotokoll und `Raum`: Client und Simulation sprechen nur über Nachrichten
 - [x] Client: Web Worker, Vorhersage, Interpolation, Eingabe, Testszene
 - [x] Kartenlicht je Lampe vorberechnet (`npm run karten`), Oberflächen beim Laden gemalt
-- [ ] Server: Cloudflare Worker und Durable Object
+- [ ] Server: Cloudflare Worker und Durable Object (geschrieben, noch nie gelaufen)
 - [x] Tests: Determinismus, Protokoll, Haltung, Ballistik, Handhabung
-- [ ] Deploy per Push auf `main`, Testszene live
+- [ ] Deploy per Push auf `main`, Testszene live (wartet auf die Verbindung von Repo und Worker im Cloudflare-Dashboard)
 
 ## Etappe 1 – Spielgefühl
 
 **Fertig, wenn** Tests Stoppzeiten, Rückstoßmuster und Schaden belegen. Dazu eine Liste zum Anspielen.
 
-- [ ] Bewegung feinabgestimmt, Kamera (Ducken, Landen, Stufen geglättet)
-- [ ] Lux, Ampere, Ohm, Candela: Modelle, Animationen, Rückstoß, Streuung, Nachladen, Zielfernrohr
-- [ ] Trefferfeedback: Töne für Kopf, Körper, Ausschalten; Funken; Einschläge; dezenter Kamerastoß
-- [ ] Schießstand: bewegliche Ziele, Rückstoßwand, Durchschlagproben, Parcours
-- [ ] Entwickler-Panel: Bewegung, Rückstoß, Streuung live verstellen und exportieren
+- [x] Bewegung feinabgestimmt, Kamera (Ducken, Landen, Stufen geglättet)
+- [x] Lux, Ampere, Ohm, Candela: Modelle, Animationen, Rückstoß, Streuung, Nachladen, Zielfernrohr
+- [ ] Trefferfeedback (eingebaut, Ton noch von niemandem gehört): Töne für Kopf, Körper, Ausschalten; Funken; Einschläge; dezenter Kamerastoß
+- [x] Schießstand: bewegliche Ziele, Rückstoßwand, Durchschlagproben, Parcours
+- [x] Entwickler-Panel: Bewegung, Rückstoß, Streuung live verstellen und exportieren
 - [x] Tests: Stoppzeiten, Rückstoßmuster, Schadenstabelle
 
 ## Etappe 2 – Rundenablauf
 
 **Fertig, wenn** 100 Matches nur mit Bots headless ohne Fehler oder Hänger durchlaufen.
 
-- [ ] Grundriss-Skizze der Talsperre mit Laufzeiten (`docs/`)
-- [ ] Rohbau der Talsperre
-- [ ] Kartentest: Laufzeiten, Erreichbarkeit, Löcher, freie Sicht zwischen den Startbereichen
-- [ ] Regeln: Kaufphase, Runde, Überlader, Seitenwechsel, Verlängerung
-- [ ] Wirtschaft: Watt, Siege, Niederlagenserie, Abschüsse, Ausrüstung
-- [ ] Waffen fallen lassen und aufheben
-- [ ] Navigationsnetz aus der Geometrie, einfache Bots
-- [ ] 100 Matches headless
+- [x] Grundriss-Skizze der Talsperre mit Laufzeiten (`docs/`)
+- [x] Rohbau der Talsperre
+- [x] Kartentest: Laufzeiten, Erreichbarkeit, Löcher, freie Sicht zwischen den Startbereichen
+- [x] Regeln: Kaufphase, Runde, Überlader, Seitenwechsel, Verlängerung
+- [x] Wirtschaft: Watt, Siege, Niederlagenserie, Abschüsse, Ausrüstung
+- [x] Waffen fallen lassen und aufheben
+- [x] Navigationsnetz aus der Geometrie, einfache Bots
+- [x] 100 Matches headless
 
 ## Etappe 3 – Bots
 
 **Fertig, wenn** höhere Stufen niedrigere klar schlagen und beide Seiten 42–58 % der Runden gewinnen.
 
-- [ ] Wahrnehmung: Sicht, Gehör, Meldungen; Nebel, Blitz und Dunkelheit wirken
-- [ ] Zielen: Reaktionszeit, Nachziehen, Überschießen, Rückstoßkontrolle
+- [x] Wahrnehmung: Sicht, Gehör, Meldungen
+- [ ] Nebel, Blitz und Dunkelheit wirken auf Bots
+- [x] Zielen: Reaktionszeit, Nachziehen, Überschießen, Rückstoßkontrolle
 - [ ] Vier Stufen mit unterschiedlichem Verhalten
 - [ ] Teamspiel: Taktiken, Rollen, Ecken, Kapseln, Rotation, Überlader decken, Sparen und Kaufen
 - [ ] Funkrad-Kommandos
@@ -60,7 +61,7 @@ Entscheidungen mit Begründung in [`ENTSCHEIDUNGEN.md`](ENTSCHEIDUNGEN.md).
 
 **Fertig, wenn** eine Auswertung aus Bot-Matches zeigt, dass keine Waffe nutzlos oder Pflicht ist.
 
-- [ ] Bel, Joule, Baud, Pascal, Bar, Gray, Kelvin, Newton, Isolierzange
+- [x] Bel, Joule, Baud, Pascal, Bar, Gray, Kelvin, Newton, Isolierzange: Werte, Modelle, Klänge
 - [ ] Kapseln: Nebel, Blitz, Splitter, Lichtbogen, Störer
 - [ ] Auswertung
 
@@ -68,16 +69,19 @@ Entscheidungen mit Begründung in [`ENTSCHEIDUNGEN.md`](ENTSCHEIDUNGEN.md).
 
 **Fertig, wenn** Screenshots von mindestens 12 festen Kamerapunkten geprüft sind und die Benchmark-Fahrt läuft.
 
-- [ ] Gestaltung, Texturen, Licht (Flackern, Dunkelwelle, Hochfahren)
-- [ ] Figuren, Waffenmodelle, Animationen
-- [ ] FPS- und Frametime-Anzeige, Benchmark-Kamerafahrt
+- [x] Licht: Flackern, Dunkelwelle, Hochfahren
+- [ ] Gestaltung und Texturen der Bereiche
+- [x] Figuren, Waffenmodelle, Animationen
+- [ ] Figuren mit weniger Dreiecken in der Ferne
+- [x] FPS- und Frametime-Anzeige
+- [ ] Benchmark-Kamerafahrt
 - [ ] 12 Kamerapunkte geprüft
 
 ## Etappe 6 – Ton und Oberfläche
 
 - [ ] Räumlicher Ton, Schritte je Untergrund, Dämpfung durch Wände, Stockwerk hörbar
 - [ ] Waffenklänge nah und fern, eigene Musik, Ansagen, getrennte Regler
-- [ ] HUD, Kaufmenü, Punktetafel, Rundenende, Zuschauen, Match-Auswertung
+- [x] HUD mit Minikarte, Kaufmenü, Punktetafel, Rundenende, Zuschauen, Match-Auswertung
 - [ ] Einstellungen, Fadenkreuz-Editor, Tastenbelegung, Grafikstufen, Farbenblind-Modi
 - [ ] Einstieg (etwa 5 Minuten), Freies Gefecht
 
@@ -103,4 +107,14 @@ Entscheidungen mit Begründung in [`ENTSCHEIDUNGEN.md`](ENTSCHEIDUNGEN.md).
 
 ## Bekannte Fehler
 
-Noch keine Liste: Das Spiel ist noch nicht spielbar.
+- Ungleiche Seiten: Bei gleicher Stufe gewinnt die Nullphase knapp 79 % der Runden (48 Matches). Ziel sind 42–58 %.
+- Oberflächen (`client/src/bild/kartenbild.ts`): Muster wiederholen sich versetzt, Gitter zerfallen in der Ferne,
+  an Kanten von Teilflächen springt am Boden die Helligkeit, im Schießstand sind schmale Streifen falsch hell.
+- Der Nahkampf meldet Luft und Wand gleich, deshalb klingt beides gleich.
+- Bots merken noch nicht, ob es an einer Stelle dunkel ist.
+
+## Noch nie geprüft
+
+- Bildrate auf echter Hardware. Im Testbrowser rechnet die CPU das Bild, das sagt nichts.
+- Klang und Musik. Berechnet und eingebaut, aber von niemandem gehört.
+- Server und Durable Object, Live-Seite.

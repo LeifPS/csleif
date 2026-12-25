@@ -181,8 +181,8 @@ for (const id of KARTEN) {
           if (s.x < k.grenzen.min[0] || s.x > k.grenzen.max[0] || s.z < k.grenzen.min[2] || s.z > k.grenzen.max[2]) klage('Außerhalb der Karte');
           // Schneller als 6,05 m/s wird man nur, wenn ein Sturz auf einer Schräge endet. Mit Sprüngen hält sich das Tempo.
           if (tempo > 6.06 && tempo > vorher + 0.001 && (folgen.landung === 0 || tempo > 6.06 + Math.abs(tief))) klage('Zu schnell');
-          // Was an der Leiter selbst passiert, prüft spielgefuehl.test.ts.
-          if (s.leiter < 0 && !kletterte && s.leiterSperre === 0 && weg > Math.max(vorher, tempo, 0.5) / 60 + 0.02) klage('Sprung zur Seite');
+          // Was an der Leiter selbst passiert, prüft spielgefuehl.test.ts. Wer auf eine Schräge fällt, rutscht im selben Takt bis zur Hälfte der Fallstrecke zur Seite.
+          if (s.leiter < 0 && !kletterte && s.leiterSperre === 0 && weg > Math.max(vorher, tempo, 0.5) / 60 + 0.02 + Math.max(0, -tief) / 120) klage('Sprung zur Seite');
           if (Math.abs(s.y - y) > Math.max(daten.bewegung.stufenHoehe + 0.06, Math.abs(tief) / 60 + 0.1)) klage('Sprung in der Höhe');
           if (s.leiter >= 0) geklettert++;
           if (i % 5 === 4 && (s.amBoden || s.leiter >= 0)) merke(s);
@@ -241,15 +241,15 @@ for (const id of KARTEN) {
       }
     });
 
-    it('jede Leiter führt nach oben, egal aus welchem Abstand man sie anläuft', () => {
+    it('jede Leiter führt nach oben, egal aus welchem Abstand und wie weit neben der Mitte man sie anläuft', () => {
       k.leitern.forEach((l, nr) => {
         const oben = l.max[1] - 0.9;
         for (const abstand of [0.3, 0.45, 0.6, 1]) {
-          for (const tempo of [5.6, 3.25]) {
-            const s = stehender((l.min[0] + l.max[0]) / 2 + l.nx * abstand, l.min[1], (l.min[2] + l.max[2]) / 2 + l.nz * abstand);
+          for (const [tempo, neben] of [[5.6, 0], [3.25, 0], [5.6, 0.4], [5.6, -0.4]] as const) {
+            const s = stehender((l.min[0] + l.max[0]) / 2 + l.nx * abstand + l.nz * neben, l.min[1], (l.min[2] + l.max[2]) / 2 + l.nz * abstand - l.nx * neben);
             s.gier = Math.atan2(l.nx, l.nz);
             for (let i = 0; i < 600 && !(s.amBoden && s.y > oben - 0.02); i++) gehe(u, s, T_VOR, 1, tempo);
-            expect(s.y, `Leiter ${nr}, Abstand ${abstand} m, endet bei ${ort(s)}`).toBeGreaterThan(oben - 0.02);
+            expect([s.amBoden, s.y > oben - 0.02], `Leiter ${nr}, Abstand ${abstand} m, ${neben} m daneben, endet bei ${ort(s)}`).toEqual([true, true]);
           }
         }
       });

@@ -49,6 +49,8 @@ export interface KartenWissen {
   netz: NavNetz;
   start: Record<number, Ort>;
   knoten: KnotenWissen[];
+  /** 1 je Fläche, auf der man stehen bleiben kann. Geländer, Kanten und Leiteröffnungen zählen nicht. */
+  standfest: Uint8Array;
 }
 
 const AUGE = 1.6;
@@ -77,15 +79,25 @@ function baue(karte: Karte, welt: Welt): KartenWissen {
     for (let i = 0; i < netz.flaechen.length; i++) if (netz.sichtbar(f.nr, i)) summe += groesse[i]!;
     return summe / gesamt;
   });
-  const knoten = karte.knoten.map((k) => baueKnoten(k, netz, welt, start, offen));
-  return { netz, start, knoten };
+  const standfest = Uint8Array.from(netz.flaechen, (f) => (stehtFest(welt, netz, f.nr) ? 1 : 0));
+  const knoten = karte.knoten.map((k) => baueKnoten(k, netz, welt, start, offen, standfest));
+  return { netz, start, knoten, standfest };
+}
+
+/** Boden rund um die Mitte: Wer hier wartet, steht nicht auf einem Geländer oder über einer Leiter. */
+function stehtFest(welt: Welt, netz: NavNetz, nr: number): boolean {
+  const m = netz.mitte(nr);
+  for (const [dx, dz] of [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]] as const) {
+    if (welt.streckeFrei(m.x + dx, m.y + 0.5, m.z + dz, m.x + dx, m.y - 0.4, m.z + dz, MASKE_SPIELER)) return false;
+  }
+  return true;
 }
 
 function ortIn(netz: NavNetz, nr: number, x: number, z: number): Ort {
   return { x, y: netz.hoehe(nr, x, z), z, flaeche: nr };
 }
 
-function baueKnoten(k: Knoten, netz: NavNetz, welt: Welt, start: Record<number, Ort>, offen: number[]): KnotenWissen {
+function baueKnoten(k: Knoten, netz: NavNetz, welt: Welt, start: Record<number, Ort>, offen: number[], standfest: Uint8Array): KnotenWissen {
   const flaechen: number[] = [];
   const anschluesse: { o: Ort; wert: number }[] = [];
   for (const f of netz.flaechen) {
@@ -118,8 +130,8 @@ function baueKnoten(k: Knoten, netz: NavNetz, welt: Welt, start: Record<number, 
   const weit = netz.entfernungen(mitte!.flaeche, mitte!.x, mitte!.z);
   const wege: Record<number, Weg[]> = {};
   const stellungen: Record<number, Stellung[]> = {};
-  for (const team of [TEAM_NULLPHASE, TEAM_NETZWACHT]) wege[team] = sucheWege(netz, start[team]!, mitte!, flaechen, weit);
-  for (const team of [TEAM_NULLPHASE, TEAM_NETZWACHT]) stellungen[team] = sucheStellungen(netz, welt, mitte!, flaechen, weit, wege[team]!, offen);
+  for (const team of [TEAM_NULLPHASE, TEAM_NETZWACHT]) wege[team] = sucheWege(netz, start[team]!, mitte!, flaechen, weit, standfest);
+  for (const team of [TEAM_NULLPHASE, TEAM_NETZWACHT]) stellungen[team] = sucheStellungen(netz, welt, mitte!, flaechen, weit, wege[team]!, offen, standfest);
   anschluesse.sort((a, b) => a.wert - b.wert || a.o.flaeche - b.o.flaeche);
   return { knoten: k, flaechen, mitte: mitte!, anschluesse: anschluesse.slice(0, 8).map((a) => a.o), wege, stellungen, weit };
 }
@@ -141,7 +153,7 @@ function pfadLaenge(netz: NavNetz, pfad: readonly NavGang[], von: Ort, nach: Ort
 }
 
 /** Mehrere deutlich verschiedene Wege: Jeder gefundene Weg macht seine Flächen für die nächsten teurer. */
-function sucheWege(netz: NavNetz, von: Ort, nach: Ort, knoten: readonly number[], weit: Float64Array): Weg[] {
+function sucheWege(netz: NavNetz, von: Ort, nach: Ort, knoten: readonly number[], weit: Float64Array, standfest: Uint8Array): Weg[] {
   const teuer = new Float64Array(netz.flaechen.length);
   const wege: Weg[] = [];
   let kuerzester = Infinity;
@@ -158,26 +170,26 @@ function sucheWege(netz: NavNetz, von: Ort, nach: Ort, knoten: readonly number[]
       const alt = new Set(w.flaechen);
       return mittel.filter((f) => alt.has(f)).length < mittel.length * 0.55;
     });
-    if (neu && laenge < kuerzester * 1.6) wege.push({ laenge, flaechen, sammel: sammelPunkt(netz, flaechen, knoten, weit) });
+    if (neu && laenge < kuerzester * 1.6) wege.push({ laenge, flaechen, sammel: sammelPunkt(netz, flaechen, knoten, weit, standfest) });
     for (const f of mittel) teuer[f]! += 2.5;
   }
   return wege;
 }
 
-function sammelPunkt(netz: NavNetz, flaechen: readonly number[], knoten: readonly number[], weit: Float64Array): Ort {
+function sammelPunkt(netz: NavNetz, flaechen: readonly number[], knoten: readonly number[], weit: Float64Array, standfest: Uint8Array): Ort {
   for (let i = flaechen.length - 1; i >= 0; i--) {
     const f = flaechen[i]!;
-    if (weit[f]! < 11 || netz.flaechen[f]!.geduckt) continue;
+    if (weit[f]! < 11 || netz.flaechen[f]!.geduckt || standfest[f] === 0) continue;
     if (weit[f]! < 24 && knoten.some((k) => netz.sichtbar(k, f))) continue;
     return { ...netz.mitte(f), flaeche: f };
   }
   return { ...netz.mitte(flaechen[0]!), flaeche: flaechen[0]! };
 }
 
-function sucheStellungen(netz: NavNetz, welt: Welt, mitte: Ort, knoten: readonly number[], weit: Float64Array, wege: readonly Weg[], offen: number[]): Stellung[] {
+function sucheStellungen(netz: NavNetz, welt: Welt, mitte: Ort, knoten: readonly number[], weit: Float64Array, wege: readonly Weg[], offen: number[], standfest: Uint8Array): Stellung[] {
   const alle: Stellung[] = [];
   for (const f of netz.flaechen) {
-    if (f.geduckt || weit[f.nr]! > 24) continue;
+    if (f.geduckt || weit[f.nr]! > 24 || standfest[f.nr] === 0) continue;
     const punkte: [number, number][] = [[(f.x0 + f.x1) / 2, (f.z0 + f.z1) / 2]];
     if (f.x1 - f.x0 > 1.5 && f.z1 - f.z0 > 1.5) punkte.push([f.x0, f.z0], [f.x1, f.z0], [f.x0, f.z1], [f.x1, f.z1]);
     const siehtKnoten = knoten.some((k) => netz.sichtbar(k, f.nr));

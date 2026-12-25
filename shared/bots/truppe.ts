@@ -482,7 +482,8 @@ export class Truppe {
   private versetzt(o: Ort, i: number): Ort {
     if (i === 0) return o;
     const w = (i / 5) * TAU;
-    return this.ortBei(o.x + cos(w) * 1.4, o.y, o.z + sin(w) * 1.4);
+    const q = this.ortBei(o.x + cos(w) * 1.4, o.y, o.z + sin(w) * 1.4);
+    return this.wissen.standfest[q.flaeche] === 1 && Math.abs(q.y - o.y) < 0.6 ? q : o;
   }
 
   private readonly mengen = new Map<Weg, ReadonlySet<number>>();
