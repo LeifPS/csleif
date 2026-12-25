@@ -2,9 +2,9 @@ import { KEINE_WAFFE, ZANGE, type Daten, type WaffenDaten } from '../daten/daten
 import { GRAD, cos, exp, hoch, klemme, mix, sin, winkelDiff } from '../mathe/mathe.ts';
 import { streuwert } from '../mathe/zufall.ts';
 import type { SchussAbgabe } from './ballistik.ts';
-import { PLATZ_NAHKAMPF, PLATZ_PRIMAER, PLATZ_SEKUNDAER, T_FEUER, T_NACHLADEN, T_ZWEIT, type Befehl } from './befehl.ts';
+import { PLATZ_NAHKAMPF, PLATZ_PRIMAER, PLATZ_SEKUNDAER, PLATZ_UEBERLADER, T_ABLEGEN, T_BENUTZEN, T_FEUER, T_NACHLADEN, T_ZWEIT, type Befehl } from './befehl.ts';
 import { TAKT, TAKT_RATE } from './bewegung.ts';
-import { HAND_BEREIT, HAND_NACHLADEN, HAND_PATRONEN, HAND_ZIEHEN, aktiveWaffe, aktiveWaffenDaten, augenHoehe, waffenTempo, type Spieler } from './spieler.ts';
+import { HAND_ANSCHLIESSEN, HAND_BEREIT, HAND_ENTLADEN, HAND_NACHLADEN, HAND_PATRONEN, HAND_ZIEHEN, aktiveWaffe, aktiveWaffenDaten, augenHoehe, waffenTempo, type Spieler } from './spieler.ts';
 
 /** Geräusche der Hände, die auch andere hören können. */
 export const HG_ZIEHEN = 0;
@@ -14,6 +14,8 @@ export const HG_MAGAZIN_REIN = 3;
 export const HG_DURCHLADEN = 4;
 export const HG_PATRONE = 5;
 export const HG_ZOOM = 6;
+export const HG_ABLEGEN = 7;
+export const HG_AUFHEBEN = 8;
 
 export interface HandUmgebung {
   daten: Daten;
@@ -24,6 +26,14 @@ export interface HandUmgebung {
   schuss(s: Spieler, w: WaffenDaten, abgabe: SchussAbgabe): void;
   nahkampf(s: Spieler, w: WaffenDaten, abgabe: SchussAbgabe): void;
   handGeraeusch(s: Spieler, art: number): void;
+  /** Kann der Spieler hier und jetzt anschließen oder entladen? Antwort ist HAND_ANSCHLIESSEN, HAND_ENTLADEN oder 0. */
+  einsatz?(s: Spieler): number;
+  einsatzBeginn?(s: Spieler, art: number): void;
+  einsatzEnde?(s: Spieler, art: number, geschafft: boolean): void;
+  /** Benutzen gedrückt, ohne dass es etwas anzuschließen oder zu entladen gibt. */
+  benutzen?(s: Spieler): void;
+  /** Darf der Spieler gerade etwas fallen lassen? Ohne diese Funktion geht es nicht. */
+  ablegen?(s: Spieler, platz: number, waffe: number, mag: number, res: number): void;
 }
 
 /** Klicks, die höchstens so viele Takte zu früh kommen, lösen aus, sobald die Waffe bereit ist. */
@@ -67,6 +77,7 @@ export function gibWaffe(s: Spieler, nr: number, daten: Daten): void {
 export function platzBelegt(s: Spieler, platz: number): boolean {
   if (platz === PLATZ_PRIMAER) return s.prim !== KEINE_WAFFE;
   if (platz === PLATZ_SEKUNDAER) return s.sek !== KEINE_WAFFE;
+  if (platz === PLATZ_UEBERLADER) return s.ueberlader;
   return platz === PLATZ_NAHKAMPF;
 }
 
@@ -78,6 +89,56 @@ export function wechsle(s: Spieler, platz: number, u: Pick<HandUmgebung, 'daten'
   s.vorPlatz = s.platz;
   s.platz = platz;
   zieheWaffe(s, u);
+}
+
+/** Nimmt die beste Waffe zur Hand, etwa nachdem die bisherige weg ist. */
+export function zieheBeste(s: Spieler, u: Pick<HandUmgebung, 'daten' | 'takt' | 'handGeraeusch'>): void {
+  if (s.platz === PLATZ_PRIMAER) s.primSperre = s.naechsterSchuss;
+  s.platz = s.prim !== KEINE_WAFFE ? PLATZ_PRIMAER : s.sek !== KEINE_WAFFE ? PLATZ_SEKUNDAER : PLATZ_NAHKAMPF;
+  s.naechsterSchuss = s.platz === PLATZ_PRIMAER ? s.primSperre : 0;
+  if (!platzBelegt(s, s.vorPlatz) || s.vorPlatz === s.platz) s.vorPlatz = s.platz === PLATZ_PRIMAER && s.sek !== KEINE_WAFFE ? PLATZ_SEKUNDAER : PLATZ_NAHKAMPF;
+  zieheWaffe(s, u);
+}
+
+/** Dauer des Anschließens oder Entladens in Takten. */
+export function einsatzDauer(s: Spieler, art: number, daten: Daten): number {
+  const r = daten.regeln;
+  return (art === HAND_ANSCHLIESSEN ? r.anschliessen : s.entladezange ? r.entladenZange : r.entladen) * TAKT_RATE;
+}
+
+/** Anschließen und Entladen: Taste halten, stehen bleiben. Gibt true zurück, solange die Hände damit beschäftigt sind. */
+function fuehreEinsatz(s: Spieler, b: Befehl, u: HandUmgebung): boolean {
+  const will = (b.tasten & T_BENUTZEN) !== 0 || (s.platz === PLATZ_UEBERLADER && (b.tasten & T_FEUER) !== 0);
+  const laeuft = s.hand === HAND_ANSCHLIESSEN || s.hand === HAND_ENTLADEN;
+  if (!laeuft && !will) return false;
+  const art = u.einsatz?.(s) ?? 0;
+  if (!laeuft) {
+    if (art === 0 || !s.amBoden || u.takt < s.feuernAb) return false;
+    s.hand = art;
+    s.handAb = u.takt;
+    s.handBis = u.takt + einsatzDauer(s, art, u.daten);
+    s.zoom = 0;
+    s.salveRest = 0;
+    s.abzugWunsch = 0;
+    u.einsatzBeginn?.(s, art);
+    return true;
+  }
+  const war = s.hand;
+  if (!will || art !== war) {
+    zieheWaffe(s, u);
+    u.einsatzEnde?.(s, war, false);
+    return true;
+  }
+  if (u.takt + 1 >= s.handBis) {
+    if (war === HAND_ANSCHLIESSEN) {
+      s.ueberlader = false;
+      zieheBeste(s, u);
+    } else {
+      zieheWaffe(s, u);
+    }
+    u.einsatzEnde?.(s, war, true);
+  }
+  return true;
 }
 
 /** Beginnt das Ziehen der aktuellen Waffe (nach Wechsel, Kauf oder Rundenstart). */
@@ -228,8 +289,39 @@ function erhole(s: Spieler, w: WaffenDaten, takt: number): void {
   }
 }
 
+/** Lässt die Waffe in der Hand oder den Überlader fallen. Die Zange bleibt am Gürtel. */
+function legeAb(s: Spieler, u: HandUmgebung): void {
+  if (u.ablegen === undefined) return;
+  if (s.platz === PLATZ_PRIMAER && s.prim !== KEINE_WAFFE) {
+    u.ablegen(s, s.platz, s.prim, s.primMag, s.primRes);
+    s.prim = KEINE_WAFFE;
+    s.primMag = 0;
+    s.primRes = 0;
+  } else if (s.platz === PLATZ_SEKUNDAER && s.sek !== KEINE_WAFFE) {
+    u.ablegen(s, s.platz, s.sek, s.sekMag, s.sekRes);
+    s.sek = KEINE_WAFFE;
+    s.sekMag = 0;
+    s.sekRes = 0;
+  } else if (s.platz === PLATZ_UEBERLADER && s.ueberlader) {
+    u.ablegen(s, s.platz, KEINE_WAFFE, 0, 0);
+    s.ueberlader = false;
+  } else return;
+  zieheBeste(s, u);
+}
+
 /** Waffenwechsel, Nachladen, Zoom und Feuern für einen Takt. Läuft vor der Bewegung. */
 export function fuehreHaende(s: Spieler, b: Befehl, u: HandUmgebung): void {
+  const benutzt = (b.tasten & T_BENUTZEN) !== 0 && !s.benutzenTaste;
+  const legtAb = (b.tasten & T_ABLEGEN) !== 0 && !s.ablegeTaste;
+  s.benutzenTaste = (b.tasten & T_BENUTZEN) !== 0;
+  s.ablegeTaste = (b.tasten & T_ABLEGEN) !== 0;
+  if (fuehreEinsatz(s, b, u)) {
+    s.zweitTaste = (b.tasten & T_ZWEIT) !== 0;
+    s.feuerTaste = (b.tasten & T_FEUER) !== 0;
+    return;
+  }
+  if (benutzt) u.benutzen?.(s);
+  if (legtAb) legeAb(s, u);
   if (b.platz > 0) wechsle(s, b.platz - 1, u);
   const w = aktiveWaffenDaten(s, u.daten);
   fuehreHandWeiter(s, w, u);

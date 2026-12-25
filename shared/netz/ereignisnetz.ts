@@ -13,6 +13,8 @@ const E_LANDUNG = 7;
 const E_HAND = 8;
 const E_GLAS = 9;
 const E_AUFTRITT = 10;
+const E_EINSATZ = 11;
+const E_HOCH = 12;
 
 /** Spielernummer oder -1. */
 const nr8 = (n: number): number => (n < 0 ? 255 : n);
@@ -99,6 +101,16 @@ export function schreibeEreignis(w: Schreiber, e: Ereignis): void {
       w.u8(e.nr);
       schreibeWinkel(w, e.gier);
       break;
+    case 'einsatz':
+      w.u8(E_EINSATZ);
+      w.u8(e.nr);
+      w.u8(e.was);
+      schreibeOrt(w, e.x, e.y, e.z);
+      break;
+    case 'hoch':
+      w.u8(E_HOCH);
+      schreibeOrt(w, e.x, e.y, e.z);
+      break;
   }
 }
 
@@ -155,6 +167,10 @@ export function liesEreignis(r: Leser): Ereignis {
       return { art: 'glas', scheibe: r.u16(), x: liesOrt(r), y: liesOrt(r), z: liesOrt(r) };
     case E_AUFTRITT:
       return { art: 'auftritt', nr: r.u8(), gier: liesWinkel(r) };
+    case E_EINSATZ:
+      return { art: 'einsatz', nr: r.u8(), was: r.u8(), x: liesOrt(r), y: liesOrt(r), z: liesOrt(r) };
+    case E_HOCH:
+      return { art: 'hoch', x: liesOrt(r), y: liesOrt(r), z: liesOrt(r) };
     default:
       throw new NachrichtenFehler(`Unbekanntes Ereignis ${art}`);
   }

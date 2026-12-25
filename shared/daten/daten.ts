@@ -1,10 +1,15 @@
 import bewegungJson from './bewegung.json' with { type: 'json' };
+import kapselnJson from './kapseln.json' with { type: 'json' };
 import materialienJson from './materialien.json' with { type: 'json' };
+import regelnJson from './regeln.json' with { type: 'json' };
 import trefferJson from './treffer.json' with { type: 'json' };
 import waffenJson from './waffen.json' with { type: 'json' };
 
 /** Alle Tempi in m/s, Längen in m, Zeiten in s, Beschleunigungen in m/s². */
 export type BewegungsDaten = typeof bewegungJson;
+/** Zeiten in s, Preise und Löhne in Watt. */
+export type RegelDaten = typeof regelnJson;
+export type KapselDaten = (typeof kapselnJson)[number];
 
 export interface MaterialDaten {
   id: string;
@@ -112,6 +117,8 @@ export interface Daten {
   materialien: MaterialDaten[];
   treffer: TrefferDaten;
   waffen: WaffenDaten[];
+  regeln: RegelDaten;
+  kapseln: KapselDaten[];
 }
 
 const VORLAGE: Daten = {
@@ -119,6 +126,8 @@ const VORLAGE: Daten = {
   materialien: materialienJson,
   treffer: trefferJson,
   waffen: waffenJson as unknown as WaffenDaten[],
+  regeln: regelnJson,
+  kapseln: kapselnJson,
 };
 
 /** Frische, veränderbare Kopie aller Spielwerte. Das Entwickler-Panel verstellt nur seine eigene Kopie. */

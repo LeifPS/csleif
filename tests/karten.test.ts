@@ -105,8 +105,8 @@ for (const id of KARTEN) {
     });
 
     /**
-     * Zufallsfahrt über 240 000 Takte. Sie setzt immer wieder an einer schon erreichten, selten besuchten Stelle an.
-     * So kommt sie auch auf Dächer und in Nischen, aber nur dorthin, wohin ein Spieler wirklich gelangt.
+     * Zufallsfahrt über 240 000 Takte. Sie beginnt an den Starts und in jedem benannten Bereich und setzt immer wieder an
+     * einer schon erreichten, selten besuchten Stelle an. So kommt sie auch auf Dächer und in Nischen.
      */
     it('Zufallsfahrt: nie in einem Block, nie unter der Welt, nie zu schnell, nirgends gefangen', () => {
       const z = new Zufall(k.bloecke.length);
@@ -124,6 +124,21 @@ for (const id of KARTEN) {
       // Leitern sind schmal, der Zufall findet sie selten.
       for (const l of k.leitern) merke(stehender((l.min[0] + l.max[0]) / 2 + l.nx * 0.6, l.min[1], (l.min[2] + l.max[2]) / 2 + l.nz * 0.6));
 
+      // Von den Starts aus deckt der Zufall eine große Karte nicht ab.
+      for (const q of k.zonen) {
+        let gefunden = 0;
+        for (let i = 0; i < 80 && gefunden < 3; i++) {
+          // Mit dem ganzen Körper im Bereich, sonst landet man auf der Mauer nebenan.
+          const s = stehender(z.zwischen(q.min[0] + 0.4, q.max[0] - 0.4), z.zwischen(q.min[1] + 0.1, q.max[1] - 1.8), z.zwischen(q.min[2] + 0.4, q.max[2] - 0.4));
+          if (steckt(u, s)) continue;
+          gehe(u, s, 0, 120);
+          if (!s.amBoden || s.y < q.min[1] - 0.1) continue;
+          merke(s);
+          gefunden++;
+        }
+        expect(gefunden, `freier Boden im Bereich „${q.name}“`).toBeGreaterThan(0);
+      }
+
       let takte = 0;
       let geklettert = 0;
       while (takte < 240_000) {
@@ -133,8 +148,10 @@ for (const id of KARTEN) {
           if (besuche[andere]! < besuche[wahl]!) wahl = andere;
         }
         besuche[wahl]!++;
-        const s = kopie(erreicht[wahl]!);
-        s.gier = z.zwischen(-Math.PI, Math.PI);
+        // Jede dreißigste Fahrt beginnt an einer Leiter, zufällig greift man sie fast nie.
+        const l = k.leitern.length > 0 && z.wahr(1 / 30) ? z.wahl(k.leitern) : null;
+        const s = l === null ? kopie(erreicht[wahl]!) : stehender((l.min[0] + l.max[0]) / 2 + l.nx * 0.6, l.min[1], (l.min[2] + l.max[2]) / 2 + l.nz * 0.6);
+        s.gier = l === null ? z.zwischen(-Math.PI, Math.PI) : Math.atan2(l.nx, l.nz) + z.zwischen(-0.5, 0.5);
         s.neigung = z.zwischen(-1.5, 1.5);
         const lauf = 5.6 * z.wahl([1, 1, 0.89, 0.78, 0.58]);
         let tasten = 0;
@@ -145,7 +162,7 @@ for (const id of KARTEN) {
             else if (z.wahr(0.25)) tasten |= T_RECHTS;
             if (z.wahr(0.3)) tasten |= T_DUCKEN;
             if (z.wahr(0.1)) tasten |= T_SCHLEICHEN;
-            if (z.wahr(0.3)) s.gier = (z.ganz(4) * Math.PI) / 2;
+            if (l === null && z.wahr(0.3)) s.gier = (z.ganz(4) * Math.PI) / 2;
           }
           const [x, y, w] = [s.x, s.y, s.z];
           const vorher = Math.hypot(s.vx, s.vz);
@@ -160,9 +177,12 @@ for (const id of KARTEN) {
           if (!Number.isFinite(s.x + s.y + s.z + s.vx + s.vy + s.vz + s.duck + s.gangPhase)) klage('Keine Zahl');
           if (steckt(u, s)) klage('Steckt in einem Block');
           if (s.y < k.grenzen.min[1]) klage('Unter der Welt');
-          // Schneller als 6,05 m/s wird man nur, wenn ein Sturz auf einer Schräge endet.
-          if (tempo > 6.06 && tempo > vorher && (folgen.landung === 0 || tempo > 6.06 + Math.abs(tief))) klage('Zu schnell');
-          if (s.leiter < 0 && !kletterte && weg > Math.max(vorher, tempo, 0.5) / 60 + 0.02) klage('Sprung zur Seite');
+          // Draußen reicht der Wertebereich des Netzprotokolls nicht.
+          if (s.x < k.grenzen.min[0] || s.x > k.grenzen.max[0] || s.z < k.grenzen.min[2] || s.z > k.grenzen.max[2]) klage('Außerhalb der Karte');
+          // Schneller als 6,05 m/s wird man nur, wenn ein Sturz auf einer Schräge endet. Mit Sprüngen hält sich das Tempo.
+          if (tempo > 6.06 && tempo > vorher + 0.001 && (folgen.landung === 0 || tempo > 6.06 + Math.abs(tief))) klage('Zu schnell');
+          // Was an der Leiter selbst passiert, prüft spielgefuehl.test.ts.
+          if (s.leiter < 0 && !kletterte && s.leiterSperre === 0 && weg > Math.max(vorher, tempo, 0.5) / 60 + 0.02) klage('Sprung zur Seite');
           if (Math.abs(s.y - y) > Math.max(daten.bewegung.stufenHoehe + 0.06, Math.abs(tief) / 60 + 0.1)) klage('Sprung in der Höhe');
           if (s.leiter >= 0) geklettert++;
           if (i % 5 === 4 && (s.amBoden || s.leiter >= 0)) merke(s);
@@ -174,7 +194,7 @@ for (const id of KARTEN) {
         }
       }
       expect(erreicht.length).toBeGreaterThan(300);
-      if (k.leitern.length > 0) expect(geklettert).toBeGreaterThan(100);
+      if (k.leitern.length > 0) expect(geklettert).toBeGreaterThan(1000);
 
       // Von jeder Stelle kommt man wieder weg, in irgendeine Richtung, notfalls geduckt oder mit einem Sprung.
       for (const s of erreicht) {
@@ -195,11 +215,12 @@ for (const id of KARTEN) {
       const z = new Zufall(99);
       const liste = new StrahlListe();
       const sichtbar = k.bloecke.filter((_, i) => k.bilder[i]!.sichtbar);
-      for (let i = 0; i < 40_000; i++) {
-        const s = z.wahl(erreicht);
+      for (let i = 0; i < 100_000; i++) {
+        const s = erreicht[i % erreicht.length]!;
+        const aufKante = z.wahr(0.5);
         const auge: Vek = [s.x, s.y + augenHoehe(s, daten), s.z];
         const r: Vek = [z.zwischen(-1, 1), z.zwischen(-1, 1), z.zwischen(-1, 1)];
-        if (i % 2 === 0) {
+        if (aufKante) {
           // Genau auf die Kante eines Blocks zielen: Dort klaffen Fugen, die ein beliebiger Strahl nie findet.
           const f = z.wahl(sichtbar).form;
           const ecke = (a: number): number => (z.wahr(0.5) ? f.min[a]! : f.max[a]!) + z.zwischen(-0.003, 0.003);
@@ -207,7 +228,7 @@ for (const id of KARTEN) {
           for (let a = 0; a < 3; a++) r[a] = (a === frei ? z.zwischen(f.min[a]!, f.max[a]!) : ecke(a)) - auge[a]!;
         }
         const l = Math.hypot(...r);
-        if (l < 0.05 || (i % 2 === 1 && l > 1)) continue;
+        if (l < 0.05 || (!aufKante && l > 1)) continue;
         for (let a = 0; a < 3; a++) r[a]! /= l;
         u.welt.sammleStrahl(...auge, ...r, 400, MASKE_SICHT | MASKE_KUGEL, liste);
         if (liste.anzahl > 0) continue;
@@ -431,10 +452,48 @@ describe('Schießstand', () => {
 
   it('auch der Mensch steht am Schießstand nach dem Ausschalten wieder auf', () => {
     const sim = new Simulation({ karte: k, modus: neuerModus('schiessstand'), seed: 1 });
-    const s = sim.neuerSpieler('Mensch', false);
-    sim.modus.tritBei(sim, s);
+    const s = sim.modus.tritBei(sim, 'Mensch', 0)!;
     sim.verletze(s, null, 100, 0, 3, -1, s.x, s.y, s.z, false);
     for (let i = 0; i < 600; i++) sim.schritt([]);
     expect(s.lebt).toBe(true);
+  });
+});
+
+describe('Talsperre', () => {
+  const k = ladeKarte('talsperre');
+  const u = umgebungVon(k);
+
+  /** Springt von der Krone auf die Brüstung zum See und läuft darauf bis an ihr Ende. */
+  function anDasEnde(x: number, gier: number): Spieler {
+    const s = stehender(x, 8, -18.5);
+    for (let i = 0; i < 120 && !(s.amBoden && s.y > 9); i++) gehe(u, s, T_VOR | (s.amBoden ? (s.z < -19 ? T_SPRUNG : 0) : T_DUCKEN), 1);
+    s.gier = gier;
+    gehe(u, s, T_VOR, 90);
+    gehe(u, s, 0, 20);
+    return s;
+  }
+  const enden = [anDasEnde(-55, Math.PI / 2), anDasEnde(49, -Math.PI / 2)];
+
+  it('auf die Brüstung zum See kommt man mit angezogenen Beinen, darüber hinaus nicht', () => {
+    for (const s of enden) {
+      expect([s.amBoden, s.y], ort(s)).toEqual([true, expect.closeTo(9.1, 1)]);
+      s.gier = 0;
+      for (let i = 0; i < 120; i++) gehe(u, s, T_VOR | (s.amBoden ? T_SPRUNG : T_DUCKEN), 1);
+      gehe(u, s, 0, 40);
+      expect([s.amBoden, s.y], ort(s)).toEqual([true, expect.closeTo(9.1, 1)]);
+    }
+  });
+
+  it('auch von der Brüstung zum See sieht man beim Blick nach unten nirgends ins Leere', () => {
+    const liste = new StrahlListe();
+    for (const s of enden) {
+      for (let gier = 0; gier < 360; gier += 2) {
+        for (let neigung = -88; neigung < 0; neigung += 2) {
+          const [g, n] = [(gier * Math.PI) / 180, (neigung * Math.PI) / 180];
+          u.welt.sammleStrahl(s.x, s.y + augenHoehe(s, daten), s.z, -Math.sin(g) * Math.cos(n), Math.sin(n), -Math.cos(g) * Math.cos(n), 400, MASKE_SICHT, liste);
+          if (liste.anzahl === 0) expect.fail(`Loch: von ${ort(s)} mit Gier ${gier}° und Neigung ${neigung}°`);
+        }
+      }
+    }
   });
 });

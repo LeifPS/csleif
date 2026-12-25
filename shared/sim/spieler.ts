@@ -95,6 +95,8 @@ export const SPIELER_FELDER = [
   ['zoomAb', 'f32'],
   ['zweitTaste', 'bool'],
   ['feuerTaste', 'bool'],
+  ['benutzenTaste', 'bool'],
+  ['ablegeTaste', 'bool'],
   ['abzugWunsch', 'u8'],
   ['schussNr', 'u16'],
 ] as const satisfies readonly (readonly [string, FeldArt])[];
@@ -189,6 +191,8 @@ export class Spieler {
   zoomAb = 0;
   zweitTaste = false;
   feuerTaste = false;
+  benutzenTaste = false;
+  ablegeTaste = false;
   /** Takte, die ein zu früher Klick noch gilt. */
   abzugWunsch = 0;
   schussNr = 0;

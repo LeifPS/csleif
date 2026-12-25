@@ -21,8 +21,8 @@ export function baueTalsperre(): Karte {
 
   // ---------- Bauhof: Start der Nullphase ----------
   b.quader(-66, U, -8, -50, M, 12, 'beton_dunkel', { oben: 'asphalt' });
-  b.quader(-66.6, U, -20, -66, K + 3, 36, 'beton_dunkel');
-  b.quader(-66, U, -20, -58, K + 3, -8, 'beton_dunkel');
+  b.quader(-66.6, U, -20.5, -66, K + 3, 36, 'beton_dunkel');
+  b.quader(-66, U, -20.5, -58, K + 3, -8, 'beton_dunkel');
   b.quader(-58, U, -16, -56, K + 3, -8, 'beton_dunkel');
   b.quader(-52, U, -16, -50, K + 1.1, -8, 'beton_dunkel');
   // Auffahrt zur Krone
@@ -201,8 +201,8 @@ export function baueTalsperre(): Karte {
   // ---------- Ostwerk: Start der Netzwacht ----------
   b.quader(46, U, -8, 60, M, 10, 'beton_dunkel', { oben: 'asphalt' });
   b.quader(46, D, -8, 46.3, K, -2, 'beton');
-  b.quader(60, U, -20, 60.6, K + 3, 18, 'beton_dunkel');
-  b.quader(52, U, -20, 60, K + 3, -8, 'beton_dunkel');
+  b.quader(60, U, -20.5, 60.6, K + 3, 18, 'beton_dunkel');
+  b.quader(52, U, -20.5, 60, K + 3, -8, 'beton_dunkel');
   b.quader(46.3, U, -16, 47, K + 3.4, -8, 'beton_dunkel');
   b.quader(51, U, -16, 52, K + 1.1, -8, 'beton_dunkel');
   b.treppe(47, -16, 51, -8, M, K, '-z', 'beton', { boden: M - 0.1 });
@@ -290,8 +290,8 @@ export function baueTalsperre(): Karte {
   const fern = { fern: true } as const;
   b.quader(-150, 5.4, -170, 150, 6.6, -20.5, 'wasser', fern);
   b.quader(-150, U, 36.5, 150, U + 0.6, 170, 'erde', fern);
-  b.quader(-150, U, -20, -66.6, K + 2, 170, 'erde', fern);
-  b.quader(60.6, U, -20, 150, K + 2, 170, 'erde', fern);
+  b.quader(-150, U, -20.5, -66.6, K + 2, 170, 'erde', fern);
+  b.quader(60.6, U, -20.5, 150, K + 2, 170, 'erde', fern);
   // Bergrücken rund um Stausee und Tal
   const ruecken = (x0: number, z0: number, x1: number, z1: number, tiefe: number, hoehe: number): void => {
     const mx = (x0 + x1) / 2;
@@ -335,8 +335,8 @@ export function baueTalsperre(): Karte {
   const reihe = (team: number, x: number, z: number, gier: number, dx: number): void => {
     for (let i = 0; i < 8; i++) b.start(team, x + (i % 2) * dx, M, z + Math.floor(i / 2) * 1.8, gier);
   };
-  reihe(TEAM_NULLPHASE, -64, -3, -90, 2);
-  reihe(TEAM_NETZWACHT, 58, -5, 90, -2);
+  reihe(TEAM_NULLPHASE, -64.9, -3, -90, 1.8);
+  reihe(TEAM_NETZWACHT, 59, -5, 90, -1.8);
   b.kaufzone(TEAM_NULLPHASE, -66, M - 0.5, -8, -50, M + 4, 12);
   b.kaufzone(TEAM_NETZWACHT, 46, M - 0.5, -8, 60, M + 4, 10);
   b.knoten('A', 'Turbinenhalle', 8.4, T, 18, 18.6, 3, 32);

@@ -189,6 +189,28 @@ describe('Tempo', () => {
     }
   });
 
+  /** Läuft von einer 4 m hohen Kante auf eine Schräge darunter und gibt den Weg in den 5 s danach zurück, ab 6 m hinter der Kante. */
+  function nachDemSturz(huepfen: boolean): number {
+    const schraege = huelle([0, 0, -5], [0, 1.5, -5], [5, 0, -5], [0, 0, 5], [0, 1.5, 5], [5, 0, 5]);
+    const u = umgebung([quader(-20, 0, -5, 0, 4, 5), schraege]);
+    const s = stehender(-6, 4, 0);
+    s.gier = -Math.PI / 2;
+    const weiter = (): void => takt(s, u, T_VOR | (huepfen && s.amBoden && s.y < 3.5 ? T_SPRUNG : 0));
+    for (let i = 0; i < 300 && s.x < 6; i++) weiter();
+    const x = s.x;
+    for (let i = 0; i < 300; i++) weiter();
+    return s.x - x;
+  }
+
+  it('nach einem Sturz auf eine Schräge läuft man gleich wieder mit normalem Tempo', () => {
+    expect(nachDemSturz(false)).toBeCloseTo(28, 0);
+  });
+
+  // Die Schräge lenkt die Fallgeschwindigkeit nach vorn um, und wer bei jeder Landung springt, umgeht die Reibung.
+  it('Schwung aus einem Sturz auf eine Schräge lässt sich nicht mit Sprüngen über die Karte tragen', () => {
+    expect(nachDemSturz(true)).toBeLessThan(28 * 1.1);
+  });
+
   it('wer getroffen wird, ist kurz deutlich langsamer und nach 0,6 s wieder voll da', () => {
     const leer = { beginne: () => {}, steuere: () => false, vorTakt: () => {}, nachTakt: () => {}, beiAus: () => {} };
     const sim = new Simulation({ karte: ladeKarte('schiessstand'), modus: Object.assign(neuerModus('schiessstand'), leer), seed: 1 });
@@ -329,9 +351,7 @@ describe('Leitern', () => {
     }
   });
 
-  // Fehler in bewegung.ts (findeLeiter, klettere): Die Leiter gilt bis 0,9 m über der Kante, und so lange klettert man
-  // mit voller Geschwindigkeit weiter nach oben. Man schießt 95 cm hinaus und landet nach 0,45 s laut mit 5,9 m/s.
-  it.fails('oben steigt man ruhig auf die Plattform, statt darüber hinauszuschießen', () => {
+  it('oben steigt man ruhig auf die Plattform, statt darüber hinauszuschießen', () => {
     for (const mitWand of [true, false]) {
       const s = davor(0);
       const u = leiter(mitWand);
@@ -348,9 +368,7 @@ describe('Leitern', () => {
     }
   });
 
-  // Fehler in bewegung.ts (klettere): `frei` wird negativ, wenn man die Leiter im Sprung von hinten oder schräg unter der
-  // Plattform berührt. Dann reißt es einen in einem einzigen Takt bis zu 72 cm auf die Vorderseite.
-  it.fails('wer eine frei stehende Leiter im Sprung berührt, wird nicht auf die andere Seite gerissen', () => {
+  it('wer eine frei stehende Leiter im Sprung berührt, wird nicht auf die andere Seite gerissen', () => {
     const u = leiter(false);
     for (const [x, z] of [[3.5, 0], [2.3, -1.5], [2.3, 1.5]] as const) {
       const s = stehender(x, 0, z);

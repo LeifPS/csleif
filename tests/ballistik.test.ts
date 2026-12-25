@@ -472,10 +472,7 @@ describe('Durchschlag', () => {
     expect(ineinander).toBeGreaterThan(2000);
   });
 
-  // Fehler in ballistik.ts (verfolgeKugel): Die Dicke seit dem Eintritt wird mit der Kraft verglichen, die nach dem ersten
-  // Teil noch übrig ist (`bis - drinAb > m.maxDicke * reserve`), statt mit der Kraft beim Eintritt. 60 cm Holz am Stück
-  // lassen 58 % einer Ampere-Kugel durch, zwei aneinandergesetzte Hälften nichts.
-  it.fails('eine Wand aus zwei Teilen hält genauso viel auf wie eine am Stück', () => {
+  it('eine Wand aus zwei Teilen hält genauso viel auf wie eine am Stück', () => {
     for (const material of [HOLZ, BLECH, GIPS]) {
       for (let dicke = 0.02; dicke < 0.8; dicke += 0.02) {
         const amStueck = schiesse([platte(4, dicke, material)], 2).rest;

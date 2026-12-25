@@ -145,11 +145,14 @@ export function bewege(s: Spieler, tasten: number, tempoMax: number, gesperrt: b
     } else {
       const vorher = Math.sqrt(s.vx * s.vx + s.vz * s.vz);
       beschleunige(s, wx, wz, Math.min(tempo, b.luftWunschTempo), b.luftBeschleunigung);
-      begrenze(s, Math.max(vorher, (b.luftHoechstTempo * tempoMax) / b.tempoLaufen));
+      const hoechstens = Math.max(vorher, (b.luftHoechstTempo * tempoMax) / b.tempoLaufen);
+      begrenze(s, hoechstens);
       weicheNachbarnAus(s, u, b.abdrueckenTempo);
       s.vy = Math.max(-b.hoechstFallTempo, s.vy - 0.5 * b.schwerkraft * TAKT);
       aufprall = -s.vy;
       gleite(s, u, TAKT);
+      // Eine Schräge lenkt den Sturz nach vorn um. Daraus darf kein Tempo werden, das man mit Sprüngen über die Karte trägt.
+      begrenze(s, hoechstens);
       s.vy = Math.max(-b.hoechstFallTempo, s.vy - 0.5 * b.schwerkraft * TAKT);
     }
     if (!sprang) fuehleBoden(s, u, folgen, true, aufprall);
@@ -452,10 +455,17 @@ function findeLeiter(s: Spieler, u: BewegungsUmgebung, vor: number, wx: number, 
     if (s.x + h <= l.min[0] || s.x - h >= l.max[0] || s.z + h <= l.min[2] || s.z - h >= l.max[2]) continue;
     if (s.y >= l.max[1] || s.y + kasten.hoehe * 0.6 <= l.min[1]) continue;
     if (s.leiter === i) return i;
+    // Von hinten greift man durch eine frei stehende Leiter nicht hindurch.
+    if (vorDerWand(s, l) < 0) continue;
     const zurWand = -(wx * l.nx + wz * l.nz);
-    if (s.amBoden ? vor !== 0 && zurWand > 0.4 && s.y < l.max[1] - 0.6 : s.vy < 2.5) return i;
+    if (s.amBoden ? vor !== 0 && zurWand > 0.4 && s.y < l.max[1] - LEITER_UEBERSTAND - 0.05 : s.vy < 2.5) return i;
   }
   return -1;
+}
+
+/** Abstand der Körpermitte zu der Ebene, an der die Leiter hängt. */
+function vorDerWand(s: Spieler, l: BewegungsUmgebung['leitern'][number]): number {
+  return l.nx !== 0 ? (l.nx > 0 ? s.x - l.min[0] : l.max[0] - s.x) : l.nz > 0 ? s.z - l.min[2] : l.max[2] - s.z;
 }
 
 function klettere(s: Spieler, u: BewegungsUmgebung, nr: number, vor: number, seit: number, leise: boolean, folgen: BewegungsFolgen): void {
@@ -487,12 +497,14 @@ function klettere(s: Spieler, u: BewegungsUmgebung, nr: number, vor: number, sei
   const rechtsZ = -sin(s.gier);
   const quer = seit * (rechtsX * tx + rechtsZ * tz >= 0 ? 1 : -1);
   // Bis die Füße oben sind, hält die Leiter selbst: Auch frei stehende, ohne Wand dahinter, tragen.
-  const abstand = l.nx !== 0 ? (l.nx > 0 ? s.x - l.min[0] : l.max[0] - s.x) : l.nz > 0 ? s.z - l.min[2] : l.max[2] - s.z;
-  const frei = s.y >= l.max[1] - LEITER_UEBERSTAND - 0.02 ? Infinity : (abstand - kasten.halb - 0.005) / TAKT;
-  const zuWand = Math.min(hoch > 0 ? 1.8 : 0.4, frei);
+  const kante = l.max[1] - LEITER_UEBERSTAND;
+  const oben = s.y >= kante - 0.02;
+  const frei = oben ? Infinity : Math.max(-3, (vorDerWand(s, l) - kasten.halb - 0.005) / TAKT);
+  // Sind die Füße oben, steigt man nach vorn auf die Kante, statt weiter in die Höhe zu klettern.
+  const zuWand = Math.min(hoch > 0 ? (oben ? tempo : 1.8) : 0.4, frei);
   s.vx = tx * quer * tempo * 0.6 - l.nx * zuWand;
   s.vz = tz * quer * tempo * 0.6 - l.nz * zuWand;
-  s.vy = hoch * tempo;
+  s.vy = hoch > 0 ? klemme((kante + 0.06 - s.y) / TAKT, 0, hoch * tempo) : hoch * tempo;
   s.amBoden = false;
   const vorY = s.y;
   gleite(s, u, TAKT);

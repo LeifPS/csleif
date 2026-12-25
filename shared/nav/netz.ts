@@ -133,7 +133,7 @@ export class NavNetz {
           const h = hoeheAuf(f, nx, nz) - y;
           // Etwas darunter (im Sprung) ist in Ordnung, darüber kaum.
           const senkrecht = h > 0.5 ? h * 4 : Math.max(0, -h - 0.3) * 1.2;
-          const wert = Math.hypot(nx - x, nz - z) * 1.5 + senkrecht;
+          const wert = Math.sqrt((nx - x) * (nx - x) + (nz - z) * (nz - z)) * 1.5 + senkrecht;
           if (wert < besterWert) {
             besterWert = wert;
             beste = nr;

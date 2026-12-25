@@ -5,13 +5,14 @@ import { MASKE_KUGEL, neuerTreffer } from '../welt/kollision.ts';
 import { Welt } from '../welt/welt.ts';
 import type { Karte } from '../karten/karte.ts';
 import { KugelBahn, grundSchaden, kugelRichtung, schadenNachRuestung, verfolgeKugel, type Richtung, type SchadensErgebnis, type SchussAbgabe } from './ballistik.ts';
-import { leererBefehl, type Befehl } from './befehl.ts';
+import { kopiereBefehl, leererBefehl, type Befehl } from './befehl.ts';
 import { TAKT_RATE, bewege, neueFolgen, type BewegungsFolgen, type BewegungsUmgebung, type Nachbar } from './bewegung.ts';
+import { pruefeDing, rechneDing, type Ding } from './dinge.ts';
 import type { Ereignis } from './ereignisse.ts';
 import { ANZAHL_GELENKE, ZONE_KOPF, berechneHaltung, trefferZone, type KoerperTreffer } from './haltung.ts';
 import { blick, fuehreHaende, type HandUmgebung } from './handhabung.ts';
 import { Pruefsumme } from './pruefsumme.ts';
-import { Spieler, augenHoehe, festigeSpieler, koerperHoehe, waffenTempo } from './spieler.ts';
+import { HAND_ANSCHLIESSEN, HAND_ENTLADEN, Spieler, augenHoehe, festigeSpieler, koerperHoehe, waffenTempo } from './spieler.ts';
 import { Verlauf, leereHaltung } from './verlauf.ts';
 import type { Schreiber } from '../netz/puffer.ts';
 
@@ -19,11 +20,23 @@ import type { Schreiber } from '../netz/puffer.ts';
 export interface Modus {
   readonly id: ModusId;
   beginne(sim: Simulation): void;
-  /** Ein Mensch kommt dazu. Der Modus gibt ihm Seite, Ausrüstung und Platz auf der Karte. */
-  tritBei(sim: Simulation, s: Spieler): void;
+  /**
+   * Ein Mensch kommt dazu. Der Modus gibt ihm Seite, Ausrüstung und Platz auf der Karte und dafür eine neue Figur oder
+   * die eines Bots. `null` heißt: kein Platz mehr.
+   */
+  tritBei(sim: Simulation, name: string, wunsch: number): Spieler | null;
+  /** Ein Mensch ist weg. Bis er wiederkommt, kann ein Bot übernehmen. */
+  verlasse?(sim: Simulation, s: Spieler): void;
+  kehrtZurueck?(sim: Simulation, s: Spieler): void;
   /** Bewusste Aktion eines Menschen wie Kaufen oder Waffenwahl. Unerlaubtes wird still verworfen. */
   aktion(sim: Simulation, s: Spieler, art: number, a: number, b: number): void;
-  /** Eingabe für Figuren, die der Modus selbst führt (Übungsziele). */
+  /** Darf hier angeschlossen oder entladen werden? Siehe `einsatzArt`. */
+  einsatz?(sim: Simulation, s: Spieler): number;
+  einsatzBeginn?(sim: Simulation, s: Spieler, art: number): void;
+  einsatzEnde?(sim: Simulation, s: Spieler, art: number, geschafft: boolean): void;
+  benutzen?(sim: Simulation, s: Spieler): void;
+  ablegen?(sim: Simulation, s: Spieler, platz: number, waffe: number, mag: number, res: number): void;
+  /** Eingabe für Figuren ohne Mensch (Übungsziele, Bots). */
   steuere?(sim: Simulation, s: Spieler, b: Befehl): boolean;
   vorTakt(sim: Simulation): void;
   nachTakt(sim: Simulation): void;
@@ -33,7 +46,7 @@ export interface Modus {
   pruefe(p: Pruefsumme): void;
 }
 
-export type ModusId = 'schiessstand';
+export type ModusId = 'schiessstand' | 'match';
 
 export interface Statistik {
   aus: number;
@@ -76,7 +89,12 @@ export class Simulation {
   readonly statistik: Statistik[] = [];
   /** Ereignisse des zuletzt gerechneten Takts. */
   ereignisse: Ereignis[] = [];
+  /** Ereignisse des Takts davor: Was Bots hören. */
+  vorigeEreignisse: Ereignis[] = [];
   readonly verlauf: Verlauf;
+  /** Lose Dinge in der Welt: abgelegte Waffen, Überlader, geworfene Kapseln. */
+  readonly dinge: Ding[] = [];
+  private dingNr = 1;
 
   private readonly nachbarn: Nachbar[] = [];
   private readonly bewegung: BewegungsUmgebung;
@@ -115,11 +133,35 @@ export class Simulation {
         this.melde({ art: 'hand', nr: s.nr, x: s.x, y: s.y + 1.2, z: s.z, was, waffe: s.platz === 0 ? s.prim : s.platz === 1 ? s.sek : 0 });
       },
     };
+    const m = this.modus;
+    if (m.einsatz !== undefined) {
+      this.hand.einsatz = (s) => m.einsatz!(this, s);
+      this.hand.einsatzBeginn = (s, art) => m.einsatzBeginn?.(this, s, art);
+      this.hand.einsatzEnde = (s, art, geschafft) => m.einsatzEnde?.(this, s, art, geschafft);
+    }
+    if (m.benutzen !== undefined) this.hand.benutzen = (s) => m.benutzen!(this, s);
+    if (m.ablegen !== undefined) this.hand.ablegen = (s, platz, waffe, mag, res) => m.ablegen!(this, s, platz, waffe, mag, res);
     this.modus.beginne(this);
   }
 
   melde(e: Ereignis): void {
     this.ereignisse.push(e);
+  }
+
+  /** Handgriffe außerhalb eines Befehls: Ausrüsten durch den Modus, ohne Geräusch. */
+  still(): Pick<HandUmgebung, 'daten' | 'takt' | 'handGeraeusch'> {
+    return { daten: this.daten, takt: this.takt, handGeraeusch: () => {} };
+  }
+
+  neuesDing(d: Omit<Ding, 'nr' | 'ab' | 'rev' | 'ruht'>): Ding {
+    const ding: Ding = { ...d, nr: this.dingNr++, ab: this.takt, rev: 1, ruht: false };
+    this.dinge.push(ding);
+    return ding;
+  }
+
+  entferneDing(d: Ding): void {
+    const i = this.dinge.indexOf(d);
+    if (i >= 0) this.dinge.splice(i, 1);
   }
 
   neuerSpieler(name: string, istBot: boolean): Spieler {
@@ -166,6 +208,7 @@ export class Simulation {
    * in dieselbe Richtung.
    */
   schritt(befehle: readonly (Befehl | null | undefined)[]): void {
+    this.vorigeEreignisse = this.ereignisse;
     this.ereignisse = [];
     this.offen = [];
     this.modus.vorTakt(this);
@@ -174,7 +217,8 @@ export class Simulation {
       let b = befehle[s.nr];
       if (b === null || b === undefined) {
         b = this.leer;
-        b.tasten = 0;
+        kopiereBefehl(NICHTS, b);
+        b.nr = this.takt;
         b.gier = s.gier;
         b.neigung = s.neigung;
         this.modus.steuere?.(this, s, b);
@@ -182,6 +226,11 @@ export class Simulation {
       if (s.lebt) this.schrittSpieler(s, b);
     }
     this.loeseSchuesse();
+    for (const d of this.dinge) {
+      if (d.ruht) continue;
+      rechneDing(d, this.welt, this.daten.bewegung.schwerkraft);
+      if (d.ruht) d.rev++;
+    }
     this.modus.nachTakt(this);
     this.verlauf.zeichneAuf(this.takt, this.spieler);
     this.takt++;
@@ -368,6 +417,7 @@ export class Simulation {
     for (const s of this.spieler) p.spieler(s);
     for (const st of this.statistik) for (const w of Object.values(st) as number[]) p.zahl(w);
     for (let i = 0; i < this.welt.kaputt.length; i++) p.zahl(this.welt.kaputt[i]!);
+    for (const d of this.dinge) pruefeDing(p, d);
     this.modus.pruefe(p);
     return p.ergebnis();
   }
@@ -388,10 +438,12 @@ export function rechneSpieler(s: Spieler, b: Befehl, hand: HandUmgebung, bewegun
   s.vorY = s.y;
   s.vorZ = s.z;
   s.vorAuge = s.y + augenHoehe(s, hand.daten);
-  bewege(s, b.tasten, tempo, hand.takt < s.laufenAb, bewegung, folgen);
+  const gesperrt = hand.takt < s.laufenAb || s.hand === HAND_ANSCHLIESSEN || s.hand === HAND_ENTLADEN;
+  bewege(s, b.tasten, tempo, gesperrt, bewegung, folgen);
   festigeSpieler(s);
 }
 
+const NICHTS = leererBefehl();
 const haltung = leereHaltung();
 const richtung: Richtung = { x: 0, y: 0, z: 0 };
 const blickZiel: Richtung = { x: 0, y: 0, z: 0 };

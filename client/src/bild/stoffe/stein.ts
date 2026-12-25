@@ -161,29 +161,34 @@ export function estrich(l: Leinwand): void {
   const z = new Zufall(l.saat);
   const grob = wolken(n, 8, 8, 4, l.saat + 1);
   const blank = wolken(n, 9, 9, 3, l.saat + 2);
-  const bogen = new Float32Array(n * n);
-  const zahl = 150;
+  const bahn = new Float32Array(n * n);
+  const grat = new Float32Array(n * n);
+  const zahl = 190;
+  // Dünner als ein Pixel darf die Spur der Flügelkante nicht werden, sonst flimmert sie.
+  const dick = Math.max(0.0035, 0.7 * px);
   for (let k = 0; k < zahl; k++) {
-    // Die Flügel ziehen je Umlauf mehrere gleichmittige Bögen.
-    const innen = z.zwischen(0.22, 0.5);
-    const aussen = innen + z.zwischen(0.09, 0.2);
-    const linien = z.zwischen(0.03, 0.05);
-    const phase = z.f() * 6;
+    // Ein Flügel der Glättmaschine poliert eine Bahn. Zur Mitte läuft sie weich aus, außen endet sie an der Flügelkante.
+    const radius = z.zwischen(0.5, 0.95);
+    const breit = z.zwischen(0.14, 0.28);
+    const innen = radius - breit;
+    const aussen = radius + 3 * dick;
     const richtung = z.f() * Math.PI * 2;
     const cx = Math.cos(richtung);
     const cy = Math.sin(richtung);
-    const offen = z.zwischen(0.1, 0.75);
-    const staerke = z.zwischen(0.4, 1);
-    // Der Mittelpunkt liegt so, dass die Bögen selbst gleichmäßig verteilt sind.
-    const ort = [((k * 0.7548777) % 1) * l.meter - cx * innen, ((k * 0.5698403) % 1) * l.meter - cy * innen] as const;
+    const offen = z.zwischen(0.6, 0.86);
+    const staerke = z.zwischen(0.35, 1);
+    // Der Mittelpunkt liegt so, dass die Bahnen selbst gleichmäßig verteilt sind.
+    const ort = [((k * 0.7548777) % 1) * l.meter - cx * radius, ((k * 0.5698403) % 1) * l.meter - cy * radius] as const;
     l.stempel(ort[0], ort[1], aussen, aussen, (i, dx, dy) => {
       const d2 = dx * dx + dy * dy;
       if (d2 > aussen * aussen || d2 < innen * innen) return;
       const d = Math.sqrt(d2);
       const w = (dx * cx + dy * cy) / d;
       if (w < offen) return;
-      const q = (d - innen) / (aussen - innen);
-      bogen[i]! += staerke * Math.sin((d / linien) * Math.PI * 2 + phase) * 4 * q * (1 - q) * weich(offen, offen + 0.25, w);
+      const kraft = staerke * weich(offen, 0.5 * (1 + offen), w);
+      const q = Math.min((d - innen) / breit, 1);
+      bahn[i]! += kraft * q * q * (1 - weich(radius - dick, radius + dick, d));
+      grat[i]! += kraft * Math.exp(-(((d - radius) / dick) ** 2));
     });
   }
   for (let y = 0; y < n; y++) {
@@ -193,11 +198,11 @@ export function estrich(l: Leinwand): void {
       const du = linienAbstand((x + 0.5) * px, 4);
       const i = y * n + x;
       const f = Math.max(gv, fuge(du, 0.003, 0.007, px));
-      const s = klemme(bogen[i]!, -1.3, 1.3);
+      const poliert = Math.min(bahn[i]!, 1.4);
       const rand = 1 / (1 + (Math.min(du, dv) / 0.07) ** 2);
-      h[i] = 0.0014 * blank[i]! + 0.00012 * s - 0.004 * f;
-      ton[i] = 1 + 0.07 * grob[i]! + 0.011 * s - 0.05 * rand - 0.45 * f;
-      rau[i] = 0.545 + 0.075 * blank[i]! + 0.04 * s + 0.05 * rand + 0.25 * f;
+      h[i] = 0.0007 * blank[i]! + 0.00003 * Math.min(grat[i]!, 1.2) - 0.004 * f;
+      ton[i] = 1 + 0.065 * grob[i]! - 0.016 * poliert - 0.05 * rand - 0.45 * f;
+      rau[i] = 0.56 + 0.06 * blank[i]! - 0.05 * poliert + 0.05 * rand + 0.25 * f;
     }
   }
   nutzeAb(l, { radius: 0.025, mass: 0.004, hell: 0.12, dunkel: 0.2, schatten: 0.5 });

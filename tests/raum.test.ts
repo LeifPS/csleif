@@ -49,8 +49,7 @@ describe('Determinismus', () => {
   const laufe = (seed: number, eingabe: number, takte: number): number[] => {
     const sim = new Simulation({ karte: ladeKarte('schiessstand'), modus: neuerModus('schiessstand'), seed });
     const spieler = [0, 1].map((i) => {
-      const s = sim.neuerSpieler(`Test ${i}`, false);
-      sim.modus.tritBei(sim, s);
+      const s = sim.modus.tritBei(sim, `Test ${i}`, 0)!;
       return { s, q: wild(eingabe + i) };
     });
     const summen: number[] = [];
@@ -210,7 +209,7 @@ describe('Raum und Klient', () => {
     const gruende: string[] = [];
     const kanal = netz.raum.verbinde({ sende: () => {}, schliesse: (g) => gruende.push(g) });
     const w = new Schreiber();
-    schreibeHallo(w, { protokoll: 250, name: 'Alt', marke: '' });
+    schreibeHallo(w, { protokoll: 250, name: 'Alt', marke: '', wunsch: 0 });
     kanal.empfange(w.fertig());
     const muell = netz.raum.verbinde({ sende: () => {}, schliesse: (g) => gruende.push(g) });
     muell.empfange(new Uint8Array([99, 1, 2, 3]));

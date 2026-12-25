@@ -66,7 +66,8 @@ export class Schiessstand implements Modus {
     s.platz = PLATZ_SEKUNDAER;
   }
 
-  tritBei(sim: Simulation, s: Spieler): void {
+  tritBei(sim: Simulation, name: string): Spieler | null {
+    const s = sim.neuerSpieler(name, false);
     s.team = TEAM_NETZWACHT;
     const start = sim.karte.starts[s.nr % sim.karte.starts.length]!;
     sim.stelleAuf(s, start.pos[0], start.pos[1], start.pos[2], start.gier);
@@ -74,7 +75,8 @@ export class Schiessstand implements Modus {
     gibWaffe(s, waffenNr('ohm'), sim.daten);
     s.platz = PLATZ_PRIMAER;
     s.vorPlatz = PLATZ_SEKUNDAER;
-    zieheWaffe(s, { daten: sim.daten, takt: sim.takt, handGeraeusch: () => {} });
+    zieheWaffe(s, sim.still());
+    return s;
   }
 
   aktion(sim: Simulation, s: Spieler, art: number, a: number): void {
@@ -83,7 +85,7 @@ export class Schiessstand implements Modus {
       if (w === undefined || w.platz === 'nahkampf') return;
       gibWaffe(s, a, sim.daten);
       s.platz = w.platz === 'primaer' ? PLATZ_PRIMAER : PLATZ_SEKUNDAER;
-      zieheWaffe(s, { daten: sim.daten, takt: sim.takt, handGeraeusch: () => {} });
+      zieheWaffe(s, sim.still());
     } else if (art === AS_MUNITION) {
       this.fuelleAuf(sim, s);
     } else if (art === AS_RUESTUNG) {
@@ -126,7 +128,7 @@ export class Schiessstand implements Modus {
       this.menschWieder[s.nr] = 0;
       const start = sim.karte.starts[s.nr % sim.karte.starts.length]!;
       sim.stelleAuf(s, start.pos[0], start.pos[1], start.pos[2], start.gier);
-      zieheWaffe(s, { daten: sim.daten, takt: sim.takt, handGeraeusch: () => {} });
+      zieheWaffe(s, sim.still());
     }
     // Der Schießstand hat unbegrenzt Reservemunition.
     for (const s of sim.spieler) if (!s.istBot && s.lebt) this.fuelleAuf(sim, s);

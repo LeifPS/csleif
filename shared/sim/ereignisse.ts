@@ -25,4 +25,14 @@ export type Ereignis =
   | { art: 'hand'; nr: number; x: number; y: number; z: number; was: number; waffe: number }
   | { art: 'glas'; scheibe: number; x: number; y: number; z: number }
   /** Jemand steht neu auf der Karte und blickt in Richtung `gier`. */
-  | { art: 'auftritt'; nr: number; gier: number };
+  | { art: 'auftritt'; nr: number; gier: number }
+  /** Etwas am Überlader: siehe EINSATZ_*. */
+  | { art: 'einsatz'; nr: number; was: number; x: number; y: number; z: number }
+  /** Der Überlader ist hochgegangen. */
+  | { art: 'hoch'; x: number; y: number; z: number };
+
+export const EINSATZ_ANSCHLIESSEN = 0;
+export const EINSATZ_ENTLADEN = 1;
+export const EINSATZ_ABBRUCH = 2;
+export const EINSATZ_ANGESCHLOSSEN = 3;
+export const EINSATZ_ENTLADEN_FERTIG = 4;

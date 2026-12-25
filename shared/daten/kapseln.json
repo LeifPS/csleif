@@ -1,0 +1,7 @@
+[
+  { "id": "nebel", "name": "Nebel", "preis": 300, "hoechstens": 1 },
+  { "id": "blitz", "name": "Blitz", "preis": 200, "hoechstens": 2 },
+  { "id": "splitter", "name": "Splitter", "preis": 300, "hoechstens": 1 },
+  { "id": "lichtbogen", "name": "Lichtbogen", "preis": 500, "hoechstens": 1 },
+  { "id": "stoerer", "name": "Störer", "preis": 200, "hoechstens": 1 }
+]

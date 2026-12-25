@@ -185,7 +185,8 @@ describe('Gelände', () => {
     const u = umgebung([quader(2, 0, -3, 6, 4, 3)], [{ min: [1.2, 0, -0.5], max: [2, 4.9, 0.5], nx: -1, nz: 0 }]);
     const s = stehender(0, 0, 0);
     s.gier = -Math.PI / 2;
-    for (let i = 0; i < 200; i++) takt(s, u, T_VOR);
+    // Oben angekommen stehen bleiben, sonst läuft man über die 4 m lange Plattform hinaus.
+    for (let i = 0; i < 200; i++) takt(s, u, s.x < 3 ? T_VOR : 0);
     expect(s.y).toBeCloseTo(4, 1);
     expect(s.x).toBeGreaterThan(2.2);
     expect(s.leiter).toBe(-1);

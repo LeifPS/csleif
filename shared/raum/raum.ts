@@ -11,6 +11,7 @@ import {
   S_ABLEHNUNG,
   S_DATEN,
   S_SCHNAPPSCHUSS,
+  X_DINGE,
   X_STAND,
   X_WELT,
   liesEingabe,
@@ -26,7 +27,9 @@ import { Leser, NachrichtenFehler, Schreiber } from '../netz/puffer.ts';
 import { T_DUCKEN, kopiereBefehl, leererBefehl, type Befehl } from '../sim/befehl.ts';
 import { TAKT_RATE } from '../sim/bewegung.ts';
 import type { Ereignis } from '../sim/ereignisse.ts';
+import { schreibeDing } from '../sim/dinge.ts';
 import { neuerModus } from '../sim/modi/index.ts';
+import type { MatchOptionen } from '../sim/modi/match.ts';
 import { Simulation, type ModusId } from '../sim/simulation.ts';
 import { Spieler } from '../sim/spieler.ts';
 
@@ -49,6 +52,7 @@ export interface RaumOptionen {
   /** Erzeugt eine nicht erratbare Kennung für den Wiedereinstieg. */
   neueMarke: () => string;
   plaetze?: number;
+  match?: Partial<MatchOptionen>;
 }
 
 const RING = 64;
@@ -82,6 +86,8 @@ export class Kanal {
   readonly bekannt = new Spieler(0);
   bekannterStand: Uint8Array = new Uint8Array(0);
   bekannteWelt: Uint8Array = new Uint8Array(0);
+  /** Übertragene Fassung je Ding. */
+  readonly bekannteDinge = new Map<number, number>();
   readonly ereignisse = new Schreiber(256);
   anzahlEreignisse = 0;
 
@@ -174,7 +180,7 @@ export class Raum {
 
   constructor(o: RaumOptionen) {
     this.optionen = o;
-    this.sim = new Simulation({ karte: ladeKarte(o.karte), modus: neuerModus(o.modus), seed: o.seed, daten: neueDaten(), plaetze: o.plaetze ?? 16 });
+    this.sim = new Simulation({ karte: ladeKarte(o.karte), modus: neuerModus(o.modus, o.match), seed: o.seed, daten: neueDaten(), plaetze: o.plaetze ?? 16 });
   }
 
   verbinde(leitung: Leitung): Kanal {
@@ -192,7 +198,7 @@ export class Raum {
         this.weiseAb(k, 'Deine Spielversion ist veraltet. Bitte lade die Seite neu.');
         return;
       }
-      this.begruesse(k, saeubereName(h.name), h.marke);
+      this.begruesse(k, saeubereName(h.name), h.marke, h.wunsch);
       return;
     }
     if (art === C_EINGABE) {
@@ -222,7 +228,7 @@ export class Raum {
     k.leitung.schliesse(grund);
   }
 
-  private begruesse(k: Kanal, name: string, marke: string): void {
+  private begruesse(k: Kanal, name: string, marke: string, wunsch: number): void {
     // Wiedereinstieg: Die Marke gehört zu einem Platz, dessen Verbindung weg ist.
     const alt = marke === '' ? undefined : this.verwaist.get(marke);
     if (alt !== undefined) {
@@ -230,14 +236,15 @@ export class Raum {
       k.spieler = alt;
       k.marke = marke;
       if (name !== '') alt.name = name;
+      this.sim.modus.kehrtZurueck?.(this.sim, alt);
     } else {
-      if (this.sim.spieler.length >= (this.optionen.plaetze ?? 16)) {
+      const s = this.sim.modus.id === 'schiessstand' && this.sim.spieler.length >= (this.optionen.plaetze ?? 16) ? null : this.sim.modus.tritBei(this.sim, name === '' ? 'Gast' : name, wunsch);
+      if (s === null) {
         this.weiseAb(k, 'Dieses Spiel ist voll.');
         return;
       }
-      k.spieler = this.sim.neuerSpieler(name === '' ? 'Gast' : name, false);
+      k.spieler = s;
       k.marke = this.optionen.neueMarke();
-      this.sim.modus.tritBei(this.sim, k.spieler);
     }
     this.w.leeren();
     schreibeWillkommen(this.w, {
@@ -261,7 +268,10 @@ export class Raum {
   trenne(k: Kanal): void {
     const i = this.kanaele.indexOf(k);
     if (i >= 0) this.kanaele.splice(i, 1);
-    if (k.spieler !== null) this.verwaist.set(k.marke, k.spieler);
+    if (k.spieler !== null) {
+      this.verwaist.set(k.marke, k.spieler);
+      this.sim.modus.verlasse?.(this.sim, k.spieler);
+    }
     this.sendeMitspieler(false);
   }
 
@@ -369,8 +379,29 @@ export class Raum {
       extra |= X_WELT;
       schreibeBits(w, welt);
     }
+    if (this.schreibeDinge(k, w)) extra |= X_DINGE;
     w.setzeU8(extraAb, extra);
     k.leitung.sende(w.fertig());
+  }
+
+  /** Neue und veränderte Dinge ganz, verschwundene nur mit ihrer Nummer. Schreibt nichts, wenn sich nichts geändert hat. */
+  private schreibeDinge(k: Kanal, w: Schreiber): boolean {
+    const da = k.bekannteDinge;
+    const neu = this.sim.dinge.filter((d) => da.get(d.nr) !== d.rev);
+    const weg: number[] = [];
+    for (const nr of da.keys()) if (!this.sim.dinge.some((d) => d.nr === nr)) weg.push(nr);
+    if (neu.length === 0 && weg.length === 0) return false;
+    w.var(weg.length);
+    for (const nr of weg) {
+      w.var(nr);
+      da.delete(nr);
+    }
+    w.var(neu.length);
+    for (const d of neu) {
+      schreibeDing(w, d);
+      da.set(d.nr, d.rev);
+    }
+    return true;
   }
 
   private sendeMitspieler(alle: boolean): void {

@@ -80,6 +80,7 @@ export function verfolgeKugel(
   /** Block, in dem die Kugel gerade steckt, -1 in der Luft, und wo sie in ihn eindrang. */
   let drin = -1;
   let drinAb = 0;
+  let drinReserve = 0;
   for (;;) {
     // Stecken Blöcke ineinander, zählt der härteste.
     let i = -1;
@@ -98,14 +99,17 @@ export function verfolgeKugel(
     }
     const m = stoffVon(welt, daten, i);
     const neueFlaeche = drin < 0;
-    if (neueFlaeche || stoffVon(welt, daten, drin) !== m) drinAb = t;
+    const reserve = durchschlag * kraft;
+    if (neueFlaeche || stoffVon(welt, daten, drin) !== m) {
+      drinAb = t;
+      drinReserve = reserve;
+    }
     // Bis zum Ende des Blocks oder bis ein härterer beginnt.
     let bis = liste.aus[i]!;
     for (let k = 0; k < n; k++) if (liste.ein[k]! > t + SPALT && liste.ein[k]! < bis && haerter(welt, daten, k, i)) bis = liste.ein[k]!;
-    const reserve = durchschlag * kraft;
     const verlust = (neueFlaeche ? m.grundVerlust : 0) + (reserve > 0 ? ((bis - t) * m.verlustProMeter) / reserve : 1);
     const rest = kraft * (1 - verlust);
-    if (reserve <= 0 || bis - drinAb > m.maxDicke * reserve || rest < 0.08) {
+    if (reserve <= 0 || bis - drinAb > m.maxDicke * drinReserve || rest < 0.08) {
       merkeStelle(welt, bahn, EINSCHLAG_ENDE, t, i, 0);
       bahn.ende = t;
       return;

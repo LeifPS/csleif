@@ -1,3 +1,5 @@
+import { liesDing, rechneDing, type Ding } from '../sim/dinge.ts';
+import { einsatzArt } from '../sim/einsatz.ts';
 import { neueDaten, uebernimmDaten, type Daten, type WaffenDaten } from '../daten/daten.ts';
 import { ladeKarte } from '../karten/index.ts';
 import type { Karte } from '../karten/karte.ts';
@@ -22,6 +24,7 @@ import {
   S_MITSPIELER,
   S_SCHNAPPSCHUSS,
   S_WILLKOMMEN,
+  X_DINGE,
   X_STAND,
   X_WELT,
   liesAnderen,
@@ -132,6 +135,15 @@ function uebernimmZustand(von: AndererZustand, nach: AndererZustand): void {
   Object.assign(nach, von);
 }
 
+/** Ein Ding mit seinem Ort einen Takt vorher, damit es sich zwischen den Takten weich bewegt. */
+export interface GezeigtesDing {
+  d: Ding;
+  takt: number;
+  vx: number;
+  vy: number;
+  vz: number;
+}
+
 export function leererAnderer(): AndererZustand {
   return { x: 0, y: 0, z: 0, vx: 0, vz: 0, gier: 0, neigung: 0, duck: 0, amBoden: true, gangPhase: 0, gangStaerke: 0, waffe: 255, hand: 0, handAnteil: 0, leiter: false, zoom: false, ueberlader: false };
 }
@@ -188,6 +200,8 @@ export class Klient {
   private fehlerZeit = 0;
 
   readonly andere = new Map<number, AndererVerlauf>();
+  /** Lose Dinge. Flugbahnen rechnet der Client mit derselben Physik weiter wie der Raum. */
+  readonly dinge = new Map<number, GezeigtesDing>();
   private wartend: { e: Ereignis; takt: number }[] = [];
 
   laufzeit = 0;
@@ -219,9 +233,9 @@ export class Klient {
     this.sende(n);
   }
 
-  begruesse(name: string, marke = ''): void {
+  begruesse(name: string, marke = '', wunsch = 0): void {
     this.w.leeren();
-    schreibeHallo(this.w, { protokoll: PROTOKOLL, name, marke });
+    schreibeHallo(this.w, { protokoll: PROTOKOLL, name, marke, wunsch });
     this.schicke();
   }
 
@@ -274,6 +288,7 @@ export class Klient {
     this.letzterSchnappschuss = -1;
     this.andere.clear();
     this.wartend = [];
+    this.dinge.clear();
     this.bewegung = { welt, daten: this.daten, leitern: this.karte.leitern, nachbarn: this.nachbarn };
     this.hand = {
       daten: this.daten,
@@ -288,7 +303,10 @@ export class Klient {
       handGeraeusch: (_s, art) => {
         if (!this.still) this.folgen.eigenesHandGeraeusch?.(art);
       },
+      einsatz: (s) => (this.stand?.modus === 'match' ? einsatzArt(this.karte!, this.stand, s, this.daten.regeln.entladenReichweite) : 0),
     };
+    // Abgelegtes verschwindet sofort aus der Hand, das Ding in der Welt schickt dann der Raum.
+    if (d.modus === 'match') this.hand.ablegen = () => {};
     this.folgen.willkommen?.(d);
   }
 
@@ -326,6 +344,14 @@ export class Klient {
       for (let i = 0; i < n; i += 8) {
         const b = r.u8();
         for (let k = 0; k < 8 && i + k < n; k++) welt.kaputt[i + k] = (b >> k) & 1;
+      }
+    }
+
+    if (extra & X_DINGE) {
+      for (let n = r.var(); n > 0; n--) this.dinge.delete(r.var());
+      for (let n = r.var(); n > 0; n--) {
+        const d = liesDing(r);
+        this.dinge.set(d.nr, { d, takt, vx: d.x, vy: d.y, vz: d.z });
       }
     }
 
@@ -486,6 +512,7 @@ export class Klient {
     this.fehlerY *= rest;
     this.fehlerZ *= rest;
     this.letzterAnzeigeTakt = this.anzeigeTakt(jetzt);
+    this.rechneDinge(Math.floor(this.letzterAnzeigeTakt));
 
     const bis = this.befehlsTakt(jetzt);
     if (bis - this.naechste > 20) {
@@ -510,6 +537,23 @@ export class Klient {
       this.naechste++;
     }
     this.verschicke(jetzt);
+  }
+
+  private rechneDinge(bis: number): void {
+    for (const g of this.dinge.values()) {
+      while (g.takt < bis && !g.d.ruht) {
+        g.vx = g.d.x;
+        g.vy = g.d.y;
+        g.vz = g.d.z;
+        rechneDing(g.d, this.welt!, this.daten.bewegung.schwerkraft);
+        g.takt++;
+      }
+      if (g.d.ruht) {
+        g.vx = g.d.x;
+        g.vy = g.d.y;
+        g.vz = g.d.z;
+      }
+    }
   }
 
   private verschicke(jetzt: number): void {

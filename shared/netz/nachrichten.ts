@@ -5,7 +5,7 @@ import { HAND_BEREIT, SPIELER_FELDER, aktiveWaffe, type Spieler } from '../sim/s
 import { NachrichtenFehler, type Leser, type Schreiber } from './puffer.ts';
 
 /** Erhöhen, sobald sich irgendein Format ändert. Alte Clients bekommen dann eine klare Meldung statt Datensalat. */
-export const PROTOKOLL = 1;
+export const PROTOKOLL = 2;
 
 /** Vom Client zum Raum. */
 export const C_HALLO = 1;
@@ -337,6 +337,8 @@ export interface Hallo {
   name: string;
   /** Kennung aus einem früheren Willkommen oder leer. */
   marke: string;
+  /** Gewünschtes Team oder 0 für "egal". */
+  wunsch: number;
 }
 
 export function schreibeHallo(w: Schreiber, d: Hallo): void {
@@ -344,15 +346,20 @@ export function schreibeHallo(w: Schreiber, d: Hallo): void {
   w.u8(d.protokoll);
   w.text(d.name);
   w.text(d.marke);
+  w.u8(d.wunsch);
 }
 
 export function liesHallo(r: Leser): Hallo {
-  return { protokoll: r.u8(), name: r.text(200), marke: r.text(64) };
+  const protokoll = r.u8();
+  // Ältere Versionen brechen hier ab: Der Rest der Nachricht kann anders aussehen.
+  if (protokoll !== PROTOKOLL) return { protokoll, name: '', marke: '', wunsch: 0 };
+  return { protokoll, name: r.text(200), marke: r.text(64), wunsch: r.u8() };
 }
 
 /** Abschnitte eines Schnappschusses, die nur bei Änderungen dabei sind. */
 export const X_STAND = 1;
 export const X_WELT = 2;
+export const X_DINGE = 4;
 
 /** Entfernt Steuerzeichen und überzählige Leerzeichen und kürzt auf die erlaubte Länge. */
 export function saeubereName(roh: string): string {
