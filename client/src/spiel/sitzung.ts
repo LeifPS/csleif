@@ -14,6 +14,7 @@ import { MASKE_SICHT } from '../../../shared/welt/kollision.ts';
 import type { Buehne } from '../bild/buehne.ts';
 import { einstellungen } from '../einstellungen.ts';
 import { setzeKreuzLuecke } from '../oberflaeche/hud.tsx';
+import { teamLicht } from '../figur/teamfarben.ts';
 import * as ui from '../oberflaeche/zustand.ts';
 import { Blick } from './blick.ts';
 import { Eingabe } from './eingabe.ts';
@@ -29,13 +30,6 @@ export interface SitzungsWahl {
   entwickler: boolean;
   name: string;
 }
-
-/** Teamfarben linear: Nullphase magenta, Netzwacht türkis. */
-export const TEAM_LICHT: Record<number, readonly [number, number, number]> = {
-  0: [0.6, 0.6, 0.6],
-  1: [1, 0.028, 0.287],
-  2: [0.014, 0.745, 0.624],
-};
 
 /** Ein laufendes Spiel: verbindet Raum, Eingabe, Darstellung, Ton und Anzeige. */
 export class Sitzung {
@@ -311,7 +305,7 @@ export class Sitzung {
     const z = this.blick.z;
     const y = this.blick.y;
     const l = Math.hypot(e.x - x, e.y - y, e.z - z) || 1;
-    this.wirkung!.koerper(e.x, e.y, e.z, (e.x - x) / l, (e.y - y) / l, (e.z - z) / l, TEAM_LICHT[this.team(e.an)] ?? TEAM_LICHT[0]!, kopf, e.tot);
+    this.wirkung!.koerper(e.x, e.y, e.z, (e.x - x) / l, (e.y - y) / l, (e.z - z) / l, teamLicht(this.team(e.an)), kopf, e.tot);
     this.buehne!.figuren?.getroffen(e.an);
     if (e.von !== ich) return;
     ui.stand.treffer.value++;

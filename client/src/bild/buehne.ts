@@ -14,6 +14,9 @@ import { TeilchenBild } from './teilchen.ts';
 import type { Klient } from '../../../shared/netz/klient.ts';
 import type { Blick } from '../spiel/blick.ts';
 import type { Eingabe } from '../spiel/eingabe.ts';
+import { EgoWaffe } from '../figur/egowaffe.ts';
+import { ladeModelle } from '../figur/modelle.ts';
+import { WeltFiguren } from '../figur/weltfiguren.ts';
 
 export interface LadeFolgen {
   /** Die Grafikkarte ist weg. Danach muss eine neue Bühne her. */
@@ -23,6 +26,7 @@ export interface LadeFolgen {
 
 /** Die eigene Waffe mit Händen. */
 export interface WaffenAnzeige {
+  lade(id: string): Promise<void>;
   zeige(k: Klient, blick: Blick, eingabe: Eingabe, jetzt: number, dt: number, licht: Lichtanlage): void;
   /** Ort der Mündung in der Welt. */
   muendung(aus: Vector3): Vector3;
@@ -49,6 +53,7 @@ export class Buehne {
   readonly leinwand: Leinwand;
   readonly karte: Karte;
   readonly licht: Lichtanlage;
+  readonly welt: Welt;
   readonly teilchen = new TeilchenBild();
   readonly spuren = new SpurenBild();
   waffe: WaffenAnzeige | null = null;
@@ -57,7 +62,8 @@ export class Buehne {
   private readonly lampenbild: LampenBild;
   private readonly himmel: Himmel;
 
-  private constructor(leinwand: Leinwand, karte: Karte, licht: Lichtanlage, kartenbild: KartenBild) {
+  private constructor(leinwand: Leinwand, karte: Karte, welt: Welt, licht: Lichtanlage, kartenbild: KartenBild) {
+    this.welt = welt;
     this.leinwand = leinwand;
     this.karte = karte;
     this.licht = licht;
@@ -68,9 +74,12 @@ export class Buehne {
     setzeStimmung(karte);
   }
 
-  static async lade(canvas: HTMLCanvasElement, id: KartenId, welt: Welt, wahl: BildWahl, folgen: LadeFolgen): Promise<Buehne> {
+  /** `waffen`: diese Waffen sollen vom ersten Bild an da sein, alle anderen laden bei Bedarf nach. */
+  static async lade(canvas: HTMLCanvasElement, id: KartenId, welt: Welt, wahl: BildWahl, folgen: LadeFolgen, waffen: readonly string[] = []): Promise<Buehne> {
     folgen.fortschritt(0.15, 'Karte wird geladen');
     const [leinwand, paket] = await Promise.all([Leinwand.erstelle(canvas, wahl, folgen.verlust), ladeKartenPaket(id)]);
+    const modelle = Promise.all([ladeModelle('welt'), ladeModelle('haende')]);
+    modelle.catch(() => undefined);
     folgen.fortschritt(0.25, 'Oberflächen werden gemalt');
     const stoffBytes = paket.teil('stoff');
     const vorhanden = new Set<number>();
@@ -81,11 +90,21 @@ export class Buehne {
     const karte = ladeKarte(id);
     const licht = new Lichtanlage(karte, welt, paket.kopf.raster, paket.teil('rasterLicht'), paket.teil('rasterRaum'));
     const bild = new KartenBild(paket, tafeln, { fein: wahl.fein });
-    const b = new Buehne(leinwand, karte, licht, bild);
+    const b = new Buehne(leinwand, karte, welt, licht, bild);
+    const [figuren, haende] = await modelle;
+    b.figuren = new WeltFiguren(leinwand.szene, figuren, () => welt);
+    const ego = new EgoWaffe(leinwand, haende);
+    b.waffe = ego;
+    await Promise.all(waffen.map((w) => ego.lade(w)));
     leinwand.passeGroesseAn();
     await leinwand.waermeVor();
     folgen.fortschritt(1, 'Bereit');
     return b;
+  }
+
+  /** Holt eine Waffe für die eigene Sicht, bevor sie gebraucht wird. */
+  async ladeWaffe(id: string): Promise<void> {
+    await this.waffe?.lade(id);
   }
 
   private readonly muendungsOrt = new Vector3();

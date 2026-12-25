@@ -15,7 +15,9 @@
     "typen": "tsc -p shared && tsc -p client && tsc -p server && tsc -p tests",
     "karten": "node tools/karten.ts",
     "nav": "node tools/nav.ts",
-    "server": "wrangler dev"
+    "server": "wrangler dev",
+    "modelle": "node tools/modelle.ts",
+    "partien": "node tools/partien.ts"
   },
   "dependencies": {
     "@fontsource/barlow": "^6.0.0",
