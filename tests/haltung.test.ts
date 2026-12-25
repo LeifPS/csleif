@@ -33,7 +33,7 @@ import {
 import { gibWaffe } from '../shared/sim/handhabung.ts';
 import { neuerModus } from '../shared/sim/modi/index.ts';
 import { Simulation } from '../shared/sim/simulation.ts';
-import { Spieler, kopiereSpieler } from '../shared/sim/spieler.ts';
+import { Spieler, augenHoehe, kopiereSpieler } from '../shared/sim/spieler.ts';
 import { stehender, takt, umgebung } from './hilfe.ts';
 
 type Punkt = [number, number, number];
@@ -337,7 +337,8 @@ describe('Trefferzonen', () => {
       const fern = z.zwischen(0.8, 60);
       // Der Schütze steht oder hockt genauso hoch wie das Ziel und blickt waagerecht zu ihm.
       const d: Punkt = [-Math.sin(w), 0, -Math.cos(w)];
-      const o: Punkt = [s.x - d[0] * fern, s.y + daten.bewegung.augeStehend + (daten.bewegung.augeGeduckt - daten.bewegung.augeStehend) * s.duck, s.z - d[2] * fern];
+      const schuetze = Object.assign(new Spieler(0), { duck: s.duck });
+      const o: Punkt = [s.x - d[0] * fern, s.y + augenHoehe(schuetze, daten), s.z - d[2] * fern];
       const t = treffe(s, o, d);
       expect(t?.zone).toBe(ZONE_KOPF);
       expect(t!.t).toBeCloseTo(fern - Math.sqrt(0.135 ** 2 - 0.02 ** 2), 6);

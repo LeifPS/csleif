@@ -21,6 +21,7 @@ export interface Flaechenstueck {
 
 /** Raster, in dem große Flächen geteilt werden. */
 export const STUECK_GROESSE = 8;
+const FERN_GROESSE = 64;
 
 /** Stoffe, durch die man hindurchsieht. Sie verdecken keine Flächen und werden gesondert gezeichnet. */
 export const DURCHSICHTIG: ReadonlySet<string> = new Set(['glas', 'gitter', 'laub', 'wasser']);
@@ -120,7 +121,7 @@ function ziehAb(p: Poly, linien: number[], aus: Poly[]): void {
   aus.push(...reste);
 }
 
-function teileRaster(p: Poly, aus: Poly[]): void {
+function teileRaster(p: Poly, groesse: number, aus: Poly[]): void {
   let stuecke = [p];
   for (const achse of [0, 1]) {
     const neu: Poly[] = [];
@@ -132,13 +133,13 @@ function teileRaster(p: Poly, aus: Poly[]): void {
         max = Math.max(max, q[i]!);
       }
       // Leicht überstehende Flächen bleiben ganz.
-      if (max - min <= STUECK_GROESSE * 1.25) {
+      if (max - min <= groesse * 1.25) {
         neu.push(q);
         continue;
       }
       let rest = q;
-      for (let k = Math.floor(min / STUECK_GROESSE) + 1; k * STUECK_GROESSE < max - 0.5; k++) {
-        const g = k * STUECK_GROESSE;
+      for (let k = Math.floor(min / groesse) + 1; k * groesse < max - 0.5; k++) {
+        const g = k * groesse;
         if (g - min < 0.5) continue;
         const links = achse === 0 ? schneide(rest, 1, 0, g) : schneide(rest, 0, 1, g);
         const rechts = achse === 0 ? schneide(rest, -1, 0, -g) : schneide(rest, 0, -1, -g);
@@ -220,7 +221,7 @@ export function baueFlaechen(karte: Karte): Flaechenstueck[] {
         stuecke = neu;
       }
       const geteilt: Poly[] = [];
-      for (const p of stuecke) teileRaster(p, geteilt);
+      for (const p of stuecke) teileRaster(p, bild.fern ? FERN_GROESSE : STUECK_GROESSE, geteilt);
       for (const p of geteilt) ergebnis.push({ ...vorlage, ecken: p });
     }
   });

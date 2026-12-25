@@ -445,6 +445,44 @@ describe('Durchschlag', () => {
   it('derselbe Beton hält auch dann auf, wenn er in Holz steckt', () => {
     expect(schiesse([platte(4, 0.4, HOLZ), platte(4.1, 0.2, BETON)], 2).durch).toBe(false);
   });
+
+  it('stecken Blöcke ineinander, zählt an jeder Stelle der härteste, egal in welcher Reihenfolge sie gebaut sind', () => {
+    const z = new Zufall(8);
+    const stoffe = [HOLZ, BLECH, GIPS, materialNr('glas'), materialNr('laub')];
+    let ineinander = 0;
+    for (let i = 0; i < 3000; i++) {
+      const teile = Array.from({ length: z.ganzBis(2, 5) }, () => ({ ab: z.zwischen(2, 2.3), dicke: z.zwischen(0.01, 0.1), stoff: z.wahl(stoffe) }));
+      // Von Hand: Jede Grenze teilt den Weg. In jedem Stück zählt der größte Verlust, der Grundverlust nur nach Luft.
+      const grenzen = [...new Set(teile.flatMap((p) => [p.ab, p.ab + p.dicke]))].sort((a, b) => a - b);
+      if (grenzen.some((g, j) => j > 0 && g - grenzen[j - 1]! < 0.001)) continue;
+      let kraft = 1;
+      let inLuft = true;
+      for (let j = 1; j < grenzen.length; j++) {
+        const [a, b] = [grenzen[j - 1]!, grenzen[j]!];
+        const da = teile.filter((p) => p.ab <= a + 1e-9 && p.ab + p.dicke >= b - 1e-9).map((p) => daten.materialien[p.stoff]!);
+        if (da.length > 1) ineinander++;
+        const m = da.sort((p, q) => q.verlustProMeter - p.verlustProMeter)[0];
+        if (m !== undefined) kraft -= (inLuft ? kraft * m.grundVerlust : 0) + ((b - a) * m.verlustProMeter) / 6;
+        inLuft = m === undefined;
+      }
+      const name = JSON.stringify(teile);
+      expect(schiesse(teile.map((p) => platte(p.ab, p.dicke, p.stoff)), 6).rest, name).toBeCloseTo(kraft, 6);
+      expect(schiesse(teile.reverse().map((p) => platte(p.ab, p.dicke, p.stoff)), 6).rest, name).toBeCloseTo(kraft, 6);
+    }
+    expect(ineinander).toBeGreaterThan(2000);
+  });
+
+  // Fehler in ballistik.ts (verfolgeKugel): Die Dicke seit dem Eintritt wird mit der Kraft verglichen, die nach dem ersten
+  // Teil noch übrig ist (`bis - drinAb > m.maxDicke * reserve`), statt mit der Kraft beim Eintritt. 60 cm Holz am Stück
+  // lassen 58 % einer Ampere-Kugel durch, zwei aneinandergesetzte Hälften nichts.
+  it.fails('eine Wand aus zwei Teilen hält genauso viel auf wie eine am Stück', () => {
+    for (const material of [HOLZ, BLECH, GIPS]) {
+      for (let dicke = 0.02; dicke < 0.8; dicke += 0.02) {
+        const amStueck = schiesse([platte(4, dicke, material)], 2).rest;
+        for (const teil of [0.25, 0.5, 0.75]) expect(schiesse([platte(4, dicke * teil, material), platte(4 + dicke * teil, dicke * (1 - teil), material)], 2).rest, `${dicke} m, geteilt bei ${teil}`).toBeCloseTo(amStueck, 6);
+      }
+    }
+  });
 });
 
 describe('Streukegel', () => {

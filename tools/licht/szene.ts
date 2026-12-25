@@ -22,6 +22,9 @@ export interface Platz {
 
 const RAND = 1;
 
+/** Anteil der Lichtpixel für Kulisse in der Ferne. */
+const FERN_DICHTE = 0.04;
+
 /** Alles, was fürs Backen gebraucht wird. Jeder Faden baut sich dieselbe Szene selbst. */
 export class Szene {
   readonly karte: Karte;
@@ -212,9 +215,10 @@ export class Szene {
 
   /** Verteilt alle Stücke auf ein gemeinsames Lichtbild (Regalverfahren, nach Höhe sortiert). */
   private packe(dichte: number): void {
-    let flaeche = 0;
-    for (const s of this.stuecke) flaeche += polyFlaeche(s.ecken);
-    this.breite = flaeche * dichte * dichte > 700_000 ? 2048 : 1024;
+    let pixel = 0;
+    const je = this.stuecke.map((s) => dichte * (this.karte.bilder[s.block]!.fern ? FERN_DICHTE : 1));
+    this.stuecke.forEach((s, i) => (pixel += polyFlaeche(s.ecken) * je[i]! * je[i]!));
+    this.breite = pixel > 700_000 ? 2048 : 1024;
     const reihe = this.stuecke.map((s, i) => {
       let u0 = Infinity;
       let v0 = Infinity;
@@ -226,8 +230,8 @@ export class Szene {
         v0 = Math.min(v0, s.ecken[k + 1]!);
         v1 = Math.max(v1, s.ecken[k + 1]!);
       }
-      const w = Math.max(2, Math.ceil((u1 - u0) * dichte) + 1);
-      const h = Math.max(2, Math.ceil((v1 - v0) * dichte) + 1);
+      const w = Math.max(2, Math.ceil((u1 - u0) * je[i]!) + 1);
+      const h = Math.max(2, Math.ceil((v1 - v0) * je[i]!) + 1);
       this.plaetze.push({ x: 0, y: 0, w, h, u0, v0, dichteU: (w - 1) / Math.max(1e-3, u1 - u0), dichteV: (h - 1) / Math.max(1e-3, v1 - v0) });
       return i;
     });

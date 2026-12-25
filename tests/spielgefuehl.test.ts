@@ -75,6 +75,25 @@ describe('Anhalten', () => {
     }
     expect(anhalten(waffe('lux'), false, 0).bis).toBeCloseTo(217, 0);
   });
+
+  it('bremst so, wie man es von Hand rechnet, und steht nach 0,4 s wirklich still', () => {
+    const verlauf = (danach: number, takte: number): number[] => {
+      const u = umgebung([]);
+      const s = mit(waffe('zange'));
+      for (let i = 0; i < 90; i++) gehe(s, u, T_LINKS);
+      return Array.from({ length: takte }, () => {
+        gehe(s, u, danach);
+        return -s.vx;
+      });
+    };
+    // Je Takt nimmt die Reibung 5,46/60 = 9,1 %, Gegenlenken zusätzlich 34/60 = 0,567 m/s. Unter 1,8 m/s bremst die
+    // Reibung gleichmäßig mit 1,8 × 9,1 % = 0,164 m/s je Takt.
+    verlauf(T_RECHTS, 5).forEach((v, i) => expect(v).toBeCloseTo([4.5237, 3.5454, 2.6561, 1.8477, 1.1129][i]!, 3));
+    const rollen = verlauf(0, 24);
+    [5.0904, 4.6272, 4.2061, 3.8233].forEach((v, i) => expect(rollen[i]).toBeCloseTo(v, 3));
+    expect(rollen[12]).toBeCloseTo(1.6184, 3);
+    expect(Math.abs(rollen[22]!)).toBe(0);
+  });
 });
 
 describe('Tempo', () => {
@@ -280,6 +299,68 @@ describe('Genauigkeit', () => {
       }
     }
     console.log(zeilen.join('\n'));
+  });
+});
+
+describe('Leitern', () => {
+  /** Vier Meter hohe Leiter vor einer Kante. Ohne Wand kann man unter der Plattform hindurchgehen. */
+  const leiter = (mitWand: boolean) => umgebung([quader(2, mitWand ? 0 : 3.7, -3, 6, 4, 3)], [{ min: [1.38, 0, -0.45], max: [2, 4.9, 0.45], nx: -1, nz: 0 }]);
+  const davor = (x: number): Spieler => Object.assign(stehender(x), { gier: -Math.PI / 2 });
+
+  it('tragen mit und ohne Wand dahinter, hinauf so schnell wie hinunter, geschlichen langsamer und lautlos', () => {
+    for (const mitWand of [true, false]) {
+      const u = leiter(mitWand);
+      const klettern = (tasten: number, von: number, bis: number): { dauer: number; schritte: number } => {
+        const s = davor(1.6 - 0.36);
+        s.y = von;
+        let [dauer, schritte] = [0, 0];
+        while (Math.sign(bis - von) * (bis - s.y) > 0 && dauer < 400) {
+          takt(s, u, tasten);
+          expect(s.leiter, `bei ${s.y} m`).toBe(0);
+          dauer++;
+          if (folgen.leiterSchritt) schritte++;
+        }
+        return { dauer: dauer / 60, schritte };
+      };
+      for (const [tasten, von, bis] of [[T_VOR, 0.5, 3.4], [T_ZURUECK, 3.4, 0.5]] as const) {
+        expect(klettern(tasten, von, bis)).toEqual({ dauer: expect.closeTo(1, 1), schritte: 3 });
+        expect(klettern(tasten | T_SCHLEICHEN, von, bis)).toEqual({ dauer: expect.closeTo(1.93, 1), schritte: 0 });
+      }
+    }
+  });
+
+  // Fehler in bewegung.ts (findeLeiter, klettere): Die Leiter gilt bis 0,9 m über der Kante, und so lange klettert man
+  // mit voller Geschwindigkeit weiter nach oben. Man schießt 95 cm hinaus und landet nach 0,45 s laut mit 5,9 m/s.
+  it.fails('oben steigt man ruhig auf die Plattform, statt darüber hinauszuschießen', () => {
+    for (const mitWand of [true, false]) {
+      const s = davor(0);
+      const u = leiter(mitWand);
+      let hoechstens = 0;
+      let aufprall = 0;
+      for (let i = 0; i < 300; i++) {
+        takt(s, u, s.x > 3.5 ? 0 : T_VOR);
+        hoechstens = Math.max(hoechstens, s.y);
+        aufprall = Math.max(aufprall, folgen.landung);
+      }
+      expect([s.y, s.amBoden]).toEqual([expect.closeTo(4, 1), true]);
+      expect(hoechstens).toBeLessThan(4.4);
+      expect(aufprall).toBeLessThan(3.5);
+    }
+  });
+
+  // Fehler in bewegung.ts (klettere): `frei` wird negativ, wenn man die Leiter im Sprung von hinten oder schräg unter der
+  // Plattform berührt. Dann reißt es einen in einem einzigen Takt bis zu 72 cm auf die Vorderseite.
+  it.fails('wer eine frei stehende Leiter im Sprung berührt, wird nicht auf die andere Seite gerissen', () => {
+    const u = leiter(false);
+    for (const [x, z] of [[3.5, 0], [2.3, -1.5], [2.3, 1.5]] as const) {
+      const s = stehender(x, 0, z);
+      s.gier = Math.atan2(s.x - 1.6, s.z);
+      for (let i = 0; i < 90; i++) {
+        const [vx, vz] = [s.x, s.z];
+        takt(s, u, T_VOR | (i % 6 === 5 ? T_SPRUNG : 0));
+        expect(Math.hypot(s.x - vx, s.z - vz), `Takt ${i} von x ${vx}`).toBeLessThan(0.15);
+      }
+    }
   });
 });
 

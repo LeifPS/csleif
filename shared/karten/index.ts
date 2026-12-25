@@ -1,8 +1,10 @@
 import type { Karte } from './karte.ts';
 import { baueSchiessstand } from './schiessstand.ts';
+import { baueTalsperre } from './talsperre.ts';
 
 const BAUER = {
   schiessstand: baueSchiessstand,
+  talsperre: baueTalsperre,
 } as const satisfies Record<string, () => Karte>;
 
 export type KartenId = keyof typeof BAUER;

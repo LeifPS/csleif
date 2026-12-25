@@ -2,8 +2,9 @@ import { entpacke, type Paket } from '../../../shared/paket.ts';
 import { entglaetteBild, type KartenKopf } from '../../../shared/karten/paket.ts';
 import type { KartenId } from '../../../shared/karten/index.ts';
 import schiessstand from '../../erzeugt/karten/schiessstand.bin?url';
+import talsperre from '../../erzeugt/karten/talsperre.bin?url';
 
-const ADRESSEN: Record<KartenId, string> = { schiessstand };
+const ADRESSEN: Record<KartenId, string> = { schiessstand, talsperre };
 
 /** Lädt ein gzip-Paket und packt es aus. */
 export async function ladePaket<K extends object>(adresse: string): Promise<Paket<K>> {

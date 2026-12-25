@@ -15,6 +15,7 @@ export interface BlockWahl {
   unsichtbar?: boolean;
   ton?: number;
   rund?: BlockBild['rund'];
+  fern?: boolean;
 }
 
 export interface LampenWahl {
@@ -90,7 +91,7 @@ export class Bau {
   form(form: Konvex, stoff: Stoff, w: BlockWahl = {}): number {
     const nr = this.bloecke.length;
     this.bloecke.push({ form, material: stoffMaterial(w.oben ?? stoff), kern: stoffMaterial(stoff), maske: w.maske ?? MASKE_ALLES, glas: -1 });
-    this.bilder.push({ oben: w.oben ?? stoff, unten: w.unten ?? stoff, seite: stoff, sichtbar: w.unsichtbar !== true, ton: w.ton ?? 1, rund: w.rund ?? null });
+    this.bilder.push({ oben: w.oben ?? stoff, unten: w.unten ?? stoff, seite: stoff, sichtbar: w.unsichtbar !== true, ton: w.ton ?? 1, rund: w.rund ?? null, fern: w.fern === true });
     return nr;
   }
 
@@ -294,7 +295,7 @@ export class Bau {
     const min: Vek = [Infinity, Infinity, Infinity];
     const max: Vek = [-Infinity, -Infinity, -Infinity];
     this.bloecke.forEach((b, i) => {
-      if (!this.bilder[i]!.sichtbar) return;
+      if (!this.bilder[i]!.sichtbar || this.bilder[i]!.fern) return;
       for (let k = 0; k < 3; k++) {
         min[k] = Math.min(min[k]!, b.form.min[k]!);
         max[k] = Math.max(max[k]!, b.form.max[k]!);

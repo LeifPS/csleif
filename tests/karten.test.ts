@@ -60,6 +60,7 @@ for (const id of KARTEN) {
       k.bloecke.forEach((b, i) => {
         expect(daten.materialien[b.material], `Block ${i}`).toBeDefined();
         for (let a = 0; a < 3; a++) {
+          if (k.bilder[i]!.fern) continue;
           expect(b.form.min[a]!, `Block ${i}`).toBeGreaterThanOrEqual(-127);
           expect(b.form.max[a]!, `Block ${i}`).toBeLessThanOrEqual(127);
           expect(b.form.max[a]! - b.form.min[a]!, `Block ${i}`).toBeGreaterThan(0.001);
@@ -210,6 +211,8 @@ for (const id of KARTEN) {
         for (let a = 0; a < 3; a++) r[a]! /= l;
         u.welt.sammleStrahl(...auge, ...r, 400, MASKE_SICHT | MASKE_KUGEL, liste);
         if (liste.anzahl > 0) continue;
+        // Offene Karten stehen in einer Landschaft: Waagerecht und abwärts muss immer etwas zu sehen sein.
+        if (r[1]! > 0 && k.bilder.some((b) => b.fern)) continue;
         // Wo verlässt der Strahl die Karte? Nur der Himmel darf offen sein.
         const zurSeite = Math.min(...[0, 2].map((a) => (r[a] === 0 ? Infinity : ((r[a]! > 0 ? k.grenzen.max[a]! : k.grenzen.min[a]!) - auge[a]!) / r[a]!)));
         const nachOben = r[1]! > 0 ? (k.grenzen.max[1] - auge[1]!) / r[1]! : Infinity;
@@ -414,6 +417,16 @@ describe('Schießstand', () => {
       };
       if (dichte(stoffMaterial(bild.seite as Stoff)) > 1) expect(dichte(b.kern ?? b.material), `Block ${i} aus ${bild.seite}, oben ${bild.oben}`).toBeGreaterThan(1);
     });
+  });
+
+  it('von unten hält die Plattform jede Kugel auf, von oben klingt sie nach Gitter', () => {
+    for (const x of [13, 17, 21]) {
+      const hoch = schuss([x, 1, -16.5], [x, 5, -16.5]);
+      expect([hoch.ende, hoch.rest]).toEqual([expect.closeTo(1.7, 6), 0]);
+    }
+    const s = stehender(17, 3, -16.5);
+    gehe(u, s, 0, 5);
+    expect(daten.materialien[s.bodenMaterial]!.id).toBe('gitter');
   });
 
   it('auch der Mensch steht am Schießstand nach dem Ausschalten wieder auf', () => {

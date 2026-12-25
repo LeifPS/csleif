@@ -20,6 +20,8 @@ export interface BlockBild {
   ton: number;
   /** Mantelflächen runder Körper werden weich schattiert: Richtung der Mittelachse und ein Punkt darauf. */
   rund: { achse: 0 | 1 | 2; mitte: Vek } | null;
+  /** Kulisse in der Ferne: zählt nicht zur Größe der Karte und bekommt nur wenige Lichtpixel. */
+  fern: boolean;
 }
 
 export type LampenArt = 'roehre' | 'strahler' | 'haengelampe' | 'wandlampe' | 'mast' | 'neon' | 'signal';
