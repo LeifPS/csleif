@@ -4,10 +4,10 @@ import { ladeKarte } from '../shared/karten/index.ts';
 import type { EingabeQuelle } from '../shared/netz/klient.ts';
 import { T_ABLEGEN, T_BENUTZEN, T_VOR, leererBefehl, type Befehl } from '../shared/sim/befehl.ts';
 import { TAKT_RATE } from '../shared/sim/bewegung.ts';
-import { D_UEBERLADER, D_WAFFE } from '../shared/sim/dinge.ts';
+import { D_UEBERLADER, D_WAFFE, type Ding } from '../shared/sim/dinge.ts';
 import { PH_ENDE, PH_KAUF, PH_NACHSPIEL, PH_RUNDE, PH_SCHARF } from '../shared/sim/einsatz.ts';
 import { WARE_HELM, WARE_WESTE, WARE_ZANGE, pruefeKauf } from '../shared/sim/kauf.ts';
-import { AM_KAUFEN, GRUND_ENTLADEN, GRUND_HOCH, GRUND_ZEIT, Match } from '../shared/sim/modi/match.ts';
+import { AM_KAUFEN, GRUND_ENTLADEN, GRUND_HOCH, GRUND_ZEIT, Match, waffeImBlick } from '../shared/sim/modi/match.ts';
 import { Simulation } from '../shared/sim/simulation.ts';
 import { HAND_ANSCHLIESSEN, TEAM_NETZWACHT, TEAM_NULLPHASE, type Spieler } from '../shared/sim/spieler.ts';
 import { Testnetz } from './netzwerk.ts';
@@ -303,6 +303,22 @@ describe('Ausrüstung am Boden', () => {
       x.tasten = T_BENUTZEN;
     });
     expect([b.prim, b.primMag, p.sim.dinge.map((x) => x.wert)]).toEqual([waffenNr('ampere'), 7, [waffenNr('baud')]]);
+  });
+});
+
+describe('Waffe im Blick', () => {
+  it('nimmt, was man ansieht, nicht was hinter einem oder zu weit weg liegt', () => {
+    const { sim, an } = partie();
+    const s = an[0]!;
+    const leer = { x: s.x, y: s.y, z: s.z, gier: 0, neigung: -0.8 };
+    const ding = (nr: number, dx: number, dz: number, art = D_WAFFE): Ding => ({ nr, art, x: s.x + dx, y: s.y, z: s.z + dz, ruht: true }) as Ding;
+    const vorn = ding(1, 0, -1.3);
+    const hinten = ding(2, 0, 1);
+    const fern = ding(3, 0, -5);
+    const schraeg = ding(4, 0.8, -1);
+    expect(waffeImBlick([hinten, fern], sim.welt, 2, leer)).toBeNull();
+    expect(waffeImBlick([hinten, schraeg, vorn, fern], sim.welt, 2, leer)?.nr).toBe(1);
+    expect(waffeImBlick([ding(5, 0, -1.3, D_UEBERLADER)], sim.welt, 2, leer)).toBeNull();
   });
 });
 

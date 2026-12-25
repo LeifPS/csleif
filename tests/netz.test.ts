@@ -3,9 +3,10 @@ import { Zufall } from '../shared/mathe/zufall.ts';
 import { liesEreignis, schreibeEreignis } from '../shared/netz/ereignisnetz.ts';
 import { C_EINGABE, liesAnderen, liesEingabe, liesSpieler, rundeBefehl, saeubereName, schreibeAnderen, schreibeEingabe, schreibeSpieler } from '../shared/netz/nachrichten.ts';
 import { Leser, NachrichtenFehler, Schreiber } from '../shared/netz/puffer.ts';
-import { leererBefehl, type Befehl } from '../shared/sim/befehl.ts';
+import { T_VOR, leererBefehl, type Befehl } from '../shared/sim/befehl.ts';
 import type { Ereignis } from '../shared/sim/ereignisse.ts';
 import { SPIELER_FELDER, Spieler, festigeSpieler } from '../shared/sim/spieler.ts';
+import { RUHIG, Testnetz } from './netzwerk.ts';
 
 function zufallsSpieler(z: Zufall): Spieler {
   const s = new Spieler(z.ganzBis(0, 15));
@@ -188,5 +189,73 @@ describe('Nachrichten', () => {
     expect(saeubereName('a'.repeat(50))).toHaveLength(20);
     expect(saeubereName('\u202eabc')).toBe('abc');
     expect(saeubereName('🔌'.repeat(30))).toBe('🔌'.repeat(20));
+  });
+});
+
+describe('Uhr des Clients', () => {
+  /** Läuft enge Kreise, damit keine Wand im Weg ist. */
+  const imKreis = {
+    baue: (b: Befehl): void => {
+      b.tasten = T_VOR;
+      b.gier = ((b.nr * 0.1) % (2 * Math.PI)) - Math.PI;
+    },
+  };
+
+  it.each([0, 80])('kommt bei %i ms Ping in Gang, auch wenn das Spiel vor dem allerersten Befehl angehalten wurde', (ping) => {
+    const n = new Testnetz();
+    const { klient } = n.klient('A', { ping, schwankung: 0, haenger: 0 }, imKreis);
+    while (klient.letzterSchnappschuss < 0) n.laufe(1);
+    // Der Raum lief beim Anhalten noch kurz weiter: Danach liegt er vor der Uhr des Clients.
+    klient.verschiebeUhr(150);
+    n.laufe(1500);
+    const [x, z] = [klient.ich.x, klient.ich.z];
+    n.laufe(300);
+    expect(Math.hypot(klient.ich.x - x, klient.ich.z - z)).toBeGreaterThan(0.4);
+  });
+
+  it.each([0, 80])('holt bei %i ms Ping auf, wenn die eigene Uhr weit hinter den Raum fällt', (ping) => {
+    const n = new Testnetz();
+    const { klient } = n.klient('A', { ping, schwankung: 0, haenger: 0 }, imKreis);
+    n.laufe(800);
+    klient.verschiebeUhr(400);
+    n.laufe(2500);
+    const k = klient.korrekturen;
+    const [x, z] = [klient.ich.x, klient.ich.z];
+    n.laufe(300);
+    expect(Math.hypot(klient.ich.x - x, klient.ich.z - z)).toBeGreaterThan(0.4);
+    expect(klient.korrekturen - k).toBe(0);
+  });
+
+  it.each([
+    [0, 400],
+    [0, 1500],
+    [80, 1500],
+    [80, 6000],
+  ])('bei %i ms Ping und %i ms Stillstand des Raums geht es danach zügig weiter', (ping, still) => {
+    const n = new Testnetz();
+    const { klient } = n.klient('A', { ping, schwankung: 0, haenger: 0 }, imKreis);
+    n.laufe(800);
+    n.raumSteht = true;
+    n.laufe(still);
+    n.raumSteht = false;
+    n.laufe(1500);
+    const k = klient.korrekturen;
+    const [x, z] = [klient.ich.x, klient.ich.z];
+    n.laufe(300);
+    expect(Math.hypot(klient.ich.x - x, klient.ich.z - z)).toBeGreaterThan(0.4);
+    expect(klient.korrekturen - k).toBe(0);
+    expect(klient.naechste - n.raum.sim.takt).toBeLessThan(12);
+  });
+
+  it('wer in ein laufendes Spiel kommt, erfährt seine Blickrichtung', () => {
+    const n = new Testnetz({ karte: 'talsperre', modus: 'match' });
+    n.laufe(300);
+    const { klient } = n.klient('A', RUHIG, imKreis);
+    const gier: number[] = [];
+    n.laufe(300, (jetzt) => {
+      for (const { e } of klient.holeEreignisse(jetzt)) if (e.art === 'auftritt' && e.nr === klient.willkommen!.nr) gier.push(e.gier);
+    });
+    expect(gier.length).toBeGreaterThan(0);
+    expect(Math.abs(gier[0]!)).toBeCloseTo(Math.PI / 2, 3);
   });
 });

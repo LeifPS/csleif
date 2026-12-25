@@ -9,6 +9,11 @@ import { ANZAHL_GELENKE, ZONE_KOPF, berechneHaltung, trefferZone, type KoerperTr
 import type { Ereignis } from '../../../shared/sim/ereignisse.ts';
 import { aktivesMagazin, aktiveReserve, berechneStreuung, platzBelegt } from '../../../shared/sim/handhabung.ts';
 import type { ModusId } from '../../../shared/sim/simulation.ts';
+import { PH_ENDE, PH_KAUF, PH_NACHSPIEL, PH_RUNDE, PH_SCHARF } from '../../../shared/sim/einsatz.ts';
+import { EINSATZ_ABBRUCH, EINSATZ_ANGESCHLOSSEN, EINSATZ_ANSCHLIESSEN, EINSATZ_ENTLADEN, EINSATZ_ENTLADEN_FERTIG } from '../../../shared/sim/ereignisse.ts';
+import type { MatchOptionen, MatchStand } from '../../../shared/sim/modi/match.ts';
+import { pulsTempo } from '../../../shared/sim/stromnetz.ts';
+import { PLATZ_UEBERLADER } from '../../../shared/sim/befehl.ts';
 import { HAND_BEREIT, HAND_NACHLADEN, HAND_PATRONEN, HAND_ZIEHEN, aktiveWaffe, aktiveWaffenDaten } from '../../../shared/sim/spieler.ts';
 import { MASKE_SICHT } from '../../../shared/welt/kollision.ts';
 import type { Buehne } from '../bild/buehne.ts';
@@ -20,6 +25,9 @@ import { Blick } from './blick.ts';
 import { Eingabe } from './eingabe.ts';
 import { verbindeLokal, verbindeServer, type Verbindung } from './verbindung.ts';
 import type { Klang } from './klang.ts';
+import { ladeMinikarte, zeichneMinikarte } from '../oberflaeche/minikarte.tsx';
+import { MatchRegie, leereMatch } from './matchregie.ts';
+import { Zuschauer } from './zuschauen.ts';
 import { Wirkung } from './wirkung.ts';
 
 export interface SitzungsWahl {
@@ -29,6 +37,10 @@ export interface SitzungsWahl {
   code: string | null;
   entwickler: boolean;
   name: string;
+  /** Stufen der Bots je Mannschaft im Match. */
+  match?: Partial<MatchOptionen>;
+  /** Gewünschtes Team oder 0. */
+  wunsch?: number;
 }
 
 /** Ein laufendes Spiel: verbindet Raum, Eingabe, Darstellung, Ton und Anzeige. */
@@ -51,7 +63,14 @@ export class Sitzung {
   private readonly treffer: KoerperTreffer = { t: -1, zone: -1 };
   /** Nummer des Schusses, dessen Knall und Feuer schon gezeigt wurden, bevor sein Takt gerechnet war. */
   private vorgezogen = -1;
-  private klickOffen = false;
+  readonly regie: MatchRegie | null;
+  private readonly zuschauer = new Zuschauer();
+  /** Zeitpunkt, zu dem das Spiel angehalten wurde, sonst -1. */
+  private pauseSeit = -1;
+  private pauseWunsch = false;
+  private endspurt = false;
+  /** Bis zu diesem Befehl muss der vorgezogene Schuss gefallen sein. */
+  private vorgezogenBis = 0;
   private lebte = true;
   private bremsTakt = -1;
   private letztesTempo = 0;
@@ -74,8 +93,11 @@ export class Sitzung {
     });
     this.aufgenommen.catch(() => undefined);
     const folgen = {
-      offen: () => this.klient.begruesse(wahl.name, ''),
-      daten: (d: Uint8Array) => this.klient.empfange(d, performance.now()),
+      offen: () => this.klient.begruesse(wahl.name, '', wahl.wunsch ?? 0),
+      daten: (d: Uint8Array) => {
+        this.klient.empfange(d, this.pauseSeit >= 0 ? this.pauseSeit : performance.now());
+        this.pruefePause();
+      },
       weg: (grund: string) => {
         weg(new Error(grund));
         this.beiEnde(grund);
@@ -83,7 +105,7 @@ export class Sitzung {
     };
     this.verbindung =
       wahl.code === null
-        ? verbindeLokal({ karte: wahl.karte, modus: wahl.modus, seed: crypto.getRandomValues(new Uint32Array(1))[0]!, entwickler: wahl.entwickler }, folgen)
+        ? verbindeLokal({ karte: wahl.karte, modus: wahl.modus, seed: crypto.getRandomValues(new Uint32Array(1))[0]!, entwickler: wahl.entwickler, ...(wahl.match === undefined ? {} : { match: wahl.match }) }, folgen)
         : verbindeServer(wahl.code, folgen);
     this.klient = new Klient({
       sende: (d) => this.verbindung.sende(d),
@@ -110,10 +132,23 @@ export class Sitzung {
         },
       },
     });
-    this.eingabe.figur = this.klient.ich;
-    this.eingabe.beiFeuer = () => {
-      this.klickOffen = true;
+    this.regie =
+      wahl.modus === 'match'
+        ? new MatchRegie(this.klient, {
+            puls: (ort, t) => {
+              this.ton?.ueberlader('puls', ort, pulsTempo(t));
+              this.wirkung?.ueberladerPuls(ort[0], ort[1], ort[2], t);
+            },
+            phase: (ph, st) => this.phase(ph, st),
+          })
+        : null;
+    if (wahl.modus === 'match') void ladeMinikarte(wahl.karte);
+    this.eingabe.beiDruck = (a) => {
+      if (this.klient.ich.lebt) return;
+      if (a === 'feuer') this.zuschauer.weiter(this.klient, 1);
+      else if (a === 'zweit') this.zuschauer.weiter(this.klient, -1);
     };
+    this.eingabe.figur = this.klient.ich;
   }
 
   /** Hängt eine fertig geladene Bühne an und startet die Bildschleife. */
@@ -132,8 +167,59 @@ export class Sitzung {
     this.raf = requestAnimationFrame(schleife);
   }
 
+  /** Holt eine Waffe für die eigene Sicht im Hintergrund, damit sie beim ersten Griff da ist. */
+  async ladeWaffe(id: string): Promise<void> {
+    await this.buehne?.ladeWaffe(id).catch(() => undefined);
+  }
+
   setzeTon(ton: Klang): void {
     this.ton = ton;
+  }
+
+  /** Hält ein Spiel gegen Bots an, solange das Menü offen ist. Online läuft es für alle weiter. */
+  setzePause(an: boolean): void {
+    this.pauseWunsch = an;
+    this.pruefePause();
+  }
+
+  private pruefePause(): void {
+    if (this.verbindung?.pausiere === undefined) return;
+    if (this.pauseWunsch && this.pauseSeit < 0) {
+      // Erst wenn der erste Stand da ist, gibt es etwas zu zeigen.
+      if (this.klient.letzterSchnappschuss < 0) return;
+      this.pauseSeit = performance.now();
+      this.verbindung.pausiere(true);
+    } else if (!this.pauseWunsch && this.pauseSeit >= 0) {
+      this.klient.verschiebeUhr(performance.now() - this.pauseSeit);
+      this.pauseSeit = -1;
+      this.verbindung.pausiere(false);
+    }
+  }
+
+  /** Ansagen und Musik zum Ablauf der Runde. */
+  private phase(ph: number, st: MatchStand): void {
+    const t = this.ton;
+    this.endspurt = false;
+    if (ph === PH_KAUF) {
+      ui.abschuesse.value = [];
+      this.wirkung?.leere();
+      this.buehne?.spuren.leere();
+      const r = this.klient.daten.regeln;
+      if (st.runde === r.halbzeit + 1) t?.ansage('halbzeit');
+      else if (Math.max(...st.punkte) === r.siegRunden - 1 && st.runde <= 2 * r.halbzeit) t?.ansage('matchpunkt');
+      t?.musik('kauf', Math.max(1, (st.bis - this.klient.befehlsTakt(performance.now())) / TAKT_RATE));
+    } else if (ph === PH_RUNDE) {
+      t?.musik('still', 1.2);
+      t?.ansage('rundenstart');
+    } else if (ph === PH_SCHARF) t?.ansage('ueberladerAngeschlossen');
+    else if (ph === PH_NACHSPIEL) {
+      const e = st.ergebnisse[st.ergebnisse.length - 1];
+      t?.musik('still', 0.4);
+      if (e !== undefined) t?.ansage(e.team === this.klient.ich.team ? 'rundeGewonnen' : 'rundeVerloren');
+    } else if (ph === PH_ENDE) {
+      const [wir, sie] = ui.match.punkte.peek();
+      t?.ansage(wir > sie ? 'sieg' : 'niederlage');
+    }
   }
 
   /** Auskunft für den räumlichen Klang. */
@@ -185,8 +271,9 @@ export class Sitzung {
     const k = this.klient;
     const s = k.ich;
     const w = aktiveWaffenDaten(s, k.daten);
-    const klick = this.klickOffen;
-    this.klickOffen = false;
+    // Kam der Schuss doch nicht zustande, zählt er nicht länger als abgegeben.
+    if (this.vorgezogen >= 0 && k.naechste > this.vorgezogenBis) this.vorgezogen = -1;
+    const klick = this.eingabe.klickWartet;
     if (w === null || w.klasse === 'nahkampf' || !s.lebt || this.vorgezogen >= 0) return;
     const takt = k.befehlsTakt(jetzt);
     const haelt = this.eingabe.haelt('feuer') && w.modus !== 'einzeln';
@@ -194,6 +281,7 @@ export class Sitzung {
     if (aktivesMagazin(s) === 0 || takt < s.naechsterSchuss || takt < s.feuernAb) return;
     if (!(s.hand === HAND_BEREIT || (s.hand === HAND_ZIEHEN && takt >= s.handBis))) return;
     this.vorgezogen = (s.schussNr + 1) & 0xffff;
+    this.vorgezogenBis = k.naechste + 2;
     this.knall(w);
   }
 
@@ -281,7 +369,30 @@ export class Sitzung {
         if (e.nr === ich) {
           this.eingabe.setzeBlick(e.gier, 0);
           this.blick.neu();
-        } else b.figuren?.auftritt(e.nr, jetzt);
+        }
+        b.figuren?.auftritt(e.nr, jetzt);
+        return;
+      case 'einsatz': {
+        const ort = [e.x, e.y + 0.4, e.z] as const;
+        const zange = ui.match.zeilen.peek()[e.nr]?.entladezange === true;
+        if (e.was === EINSATZ_ANSCHLIESSEN) this.ton?.ueberlader('anschliessen', ort);
+        else if (e.was === EINSATZ_ENTLADEN) this.ton?.ueberlader('entladen', ort, zange ? 2 : 1);
+        else if (e.was === EINSATZ_ABBRUCH) this.ton?.ueberlader('abbruch', ort);
+        else if (e.was === EINSATZ_ANGESCHLOSSEN) this.ton?.ueberlader('angeschlossen', ort);
+        else if (e.was === EINSATZ_ENTLADEN_FERTIG) {
+          this.ton?.ueberlader('gerettet', ort);
+          this.ton?.ansage('entladen');
+          w.gerettet(e.x, e.y, e.z);
+        }
+        return;
+      }
+      case 'hoch': {
+        this.ton?.ueberlader('hochgehen', [e.x, e.y, e.z]);
+        this.ton?.ansage('hochgegangen');
+        w.hochgehen(e.x, e.y, e.z);
+        const weit = Math.hypot(e.x - this.blick.x, e.y - this.blick.y, e.z - this.blick.z);
+        if (einstellungen.peek().bewegungReduzieren !== 'an') this.blick.wucht(klemme(1.2 - weit / 45, 0, 1));
+      }
     }
   }
 
@@ -320,7 +431,8 @@ export class Sitzung {
     const ich = k.willkommen!.nr;
     if (e.taeter === ich) ui.stand.aus.value++;
     this.ton?.abschalten([e.x, e.y + 1, e.z]);
-    if (e.opfer !== ich) this.buehne!.figuren?.aus(e.opfer, e.x, e.y, e.z, e.gier, e.stoss, e.kopf);
+    // Auch die eigene Figur: Die Kamera fährt zurück und zeigt, wie sie zusammensackt.
+    if (e.opfer !== ich || k.modus === 'match') this.buehne!.figuren?.aus(e.opfer, e.x, e.y, e.z, e.gier, e.stoss, e.kopf);
     const eintrag: ui.Abschuss = {
       id: ui.neueId(),
       taeter: e.taeter < 0 ? '' : this.name(e.taeter),
@@ -328,7 +440,8 @@ export class Sitzung {
       opfer: this.name(e.opfer),
       opferTeam: this.team(e.opfer),
       helfer: e.helfer < 0 ? '' : this.name(e.helfer),
-      waffe: e.waffe < 0 ? 'Sturz' : k.daten.waffen[e.waffe]!.name,
+      waffe: e.waffe >= 0 ? k.daten.waffen[e.waffe]!.name : k.stand?.modus === 'match' && k.stand.phase === PH_NACHSPIEL ? 'Überlader' : 'Sturz',
+      waffenId: e.waffe < 0 ? '' : k.daten.waffen[e.waffe]!.id,
       kopf: e.kopf,
       durchWand: e.durchWand,
       ich: e.taeter === ich || e.opfer === ich,
@@ -351,18 +464,31 @@ export class Sitzung {
 
   private schmerz = 0;
 
-  private bild(jetzt: number): void {
+  private bild(uhrzeit: number): void {
     const b = this.buehne;
     const k = this.klient;
     if (b === null || k.karte === null) return;
-    const roh = jetzt - this.letztesBild;
-    const dt = klemme(roh / 1000, 0, 0.1);
-    this.letztesBild = jetzt;
+    const roh = uhrzeit - this.letztesBild;
+    this.letztesBild = uhrzeit;
+    // In der Pause steht die Zeit: gleiches Bild, keine neuen Befehle.
+    const steht = this.pauseSeit >= 0;
+    const jetzt = steht ? this.pauseSeit : uhrzeit;
+    const dt = steht ? 0 : klemme(roh / 1000, 0, 0.1);
     this.bildzeiten[this.bildNr++ % this.bildzeiten.length] = roh;
 
-    k.bild(jetzt, this.eingabe);
-    this.zieheSchussVor(jetzt);
+    if (!steht) {
+      k.bild(jetzt, this.eingabe);
+      this.zieheSchussVor(jetzt);
+    }
     this.blick.berechne(k, this.eingabe, jetzt, dt);
+    if (!k.ich.lebt && this.regie !== null) {
+      if (this.lebte) this.zuschauer.beginne(this.blick, jetzt);
+      this.zuschauer.stelle(k, this.blick, jetzt, dt);
+    }
+    ui.match.begleitet.value = k.ich.lebt ? -1 : this.zuschauer.ziel;
+    this.regie?.bild(jetzt, dt, b.licht);
+    this.endspurtMusik(jetzt);
+    if (this.regie !== null) zeichneMinikarte(k, this.blick, k.ich.lebt ? k.ich.y : this.blick.y - 1.7, jetzt);
     const kam = b.leinwand.kamera;
     kam.position.set(this.blick.x, this.blick.y, this.blick.z);
     kam.rotation.set(this.blick.neigung, this.blick.gier, this.blick.rollen);
@@ -375,6 +501,7 @@ export class Sitzung {
 
     b.zeigeWaffe(k, this.blick, this.eingabe, jetzt, dt);
     b.zeigeFiguren(k, jetzt, dt);
+    // Auch in der Pause: Der eigene Auftritt gibt schon vor dem ersten Klick die Blickrichtung vor.
     for (const { e } of k.holeEreignisse(jetzt)) this.ereignis(e, jetzt);
     this.wirkung!.schritt(dt);
 
@@ -386,10 +513,20 @@ export class Sitzung {
     this.schmerz = Math.max(0, this.schmerz - dt * 1.8);
     b.leinwand.schmerz.value = this.schmerz;
     const grau = b.leinwand.entfaerbung;
-    grau.value += ((s.lebt ? 0 : 0.85) - grau.value) * (1 - Math.exp(-dt * 5));
+    grau.value += ((s.lebt ? 0 : this.zuschauer.ziel >= 0 ? 0.12 : 0.85) - grau.value) * (1 - Math.exp(-dt * 5));
     b.zeichne();
-    this.rechenzeit += (performance.now() - jetzt - this.rechenzeit) * 0.05;
+    this.rechenzeit += (performance.now() - uhrzeit - this.rechenzeit) * 0.05;
     this.anzeige(jetzt);
+  }
+
+  /** In den letzten zehn Sekunden des Überladers setzt die Musik ein. */
+  private endspurtMusik(jetzt: number): void {
+    const st = this.klient.stand;
+    if (this.endspurt || st?.modus !== 'match' || st.phase !== PH_SCHARF) return;
+    const rest = (st.bis - this.klient.befehlsTakt(jetzt)) / TAKT_RATE;
+    if (rest > 10) return;
+    this.endspurt = true;
+    this.ton?.musik('countdown', Math.max(0.5, rest));
   }
 
   /** Überträgt den Zustand in die Anzeige. Signale melden sich nur, wenn sich etwas geändert hat. */
@@ -414,10 +551,11 @@ export class Sitzung {
     h.zoomBereit.value = this.blick.zoomGrad >= 1;
 
     const plaetze = ui.hud.plaetze.peek();
-    const neu = [0, 1, 2]
+    const neu = [0, 1, 2, PLATZ_UEBERLADER]
       .filter((p) => platzBelegt(s, p))
       .map((p) => {
         const nr = p === 0 ? s.prim : p === 1 ? s.sek : ZANGE;
+        if (p === PLATZ_UEBERLADER) return { platz: p, name: 'Überlader', aktiv: s.platz === p };
         return { platz: p, name: nr === KEINE_WAFFE ? '' : k.daten.waffen[nr]!.name, aktiv: s.platz === p };
       });
     if (neu.length !== plaetze.length || neu.some((p, i) => p.name !== plaetze[i]!.name || p.aktiv !== plaetze[i]!.aktiv)) h.plaetze.value = neu;
@@ -487,6 +625,8 @@ export class Sitzung {
 
   beende(): void {
     cancelAnimationFrame(this.raf);
+    this.ton?.stille();
+    leereMatch();
     this.laeuft = false;
     this.eingabe.raeumeAuf();
     this.verbindung.schliesse();

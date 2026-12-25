@@ -113,8 +113,9 @@ export class Kanal {
   }
 
   nimmBefehl(b: Befehl, takt: number): void {
+    // Auch was zu weit voraus ist, zählt für die Rückmeldung. Sonst erfährt der Client nie, dass seine Uhr vorgeht.
+    this.neuesteNr = b.nr;
     if (b.nr > takt + MAX_VORAUS) return;
-    if (b.nr > this.neuesteNr) this.neuesteNr = b.nr;
     if (b.nr < takt) {
       // Zu spät: Bewegung ist verloren, Klicks und Waffenwahl nicht.
       if (b.klick || b.platz > 0) {

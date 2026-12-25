@@ -10,6 +10,7 @@ import { EINSATZ_ABBRUCH, EINSATZ_ANGESCHLOSSEN, EINSATZ_ANSCHLIESSEN, EINSATZ_E
 import { HG_ABLEGEN, HG_AUFHEBEN, gibWaffe, wechsle, zieheBeste, zieheWaffe } from '../handhabung.ts';
 import { WARE_HELM, WARE_WESTE, WARE_ZANGE, ausruestungsWert, pruefeKauf } from '../kauf.ts';
 import type { Pruefsumme } from '../pruefsumme.ts';
+import type { Welt } from '../../welt/welt.ts';
 import type { Modus, Simulation } from '../simulation.ts';
 import { STROM_AUS, STROM_HELL, STROM_RUHIG, STROM_UEBERLADEN, neuerStrom, type Strom } from '../stromnetz.ts';
 import { HAND_ANSCHLIESSEN, HAND_BEREIT, HAND_ENTLADEN, TEAM_NETZWACHT, TEAM_NULLPHASE, type Spieler } from '../spieler.ts';
@@ -500,25 +501,7 @@ export class Match implements Modus {
   /** Benutzen-Taste: die Waffe am Boden gegen die eigene tauschen. */
   benutzen(sim: Simulation, s: Spieler): void {
     if (this.phase === PH_ENDE) return;
-    const weit = sim.daten.regeln.tauschenWeite;
-    let beste: Ding | null = null;
-    let wert = 0.35;
-    const vx = -sin(s.gier) * cos(s.neigung);
-    const vy = sin(s.neigung);
-    const vz = -cos(s.gier) * cos(s.neigung);
-    const auge = s.y + 1.5;
-    for (const d of sim.dinge) {
-      if (d.art !== D_WAFFE) continue;
-      const dx = d.x - s.x;
-      const dy = d.y + 0.1 - auge;
-      const dz = d.z - s.z;
-      if (dx * dx + dz * dz > weit * weit || dy > 0.6 || dy < -2.4) continue;
-      const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
-      const passt = l < 0.3 ? 1 : (dx * vx + dy * vy + dz * vz) / l;
-      if (passt <= wert || !sim.welt.streckeFrei(s.x, auge, s.z, d.x, d.y + 0.15, d.z, 1)) continue;
-      wert = passt;
-      beste = d;
-    }
+    const beste = waffeImBlick(sim.dinge, sim.welt, sim.daten.regeln.tauschenWeite, s);
     if (beste === null) return;
     this.gibHer(sim, s, sim.daten.waffen[beste.wert]!.platz === 'primaer');
     this.nimmWaffe(sim, s, beste);
@@ -644,10 +627,34 @@ export class Match implements Modus {
 
   pruefe(p: Pruefsumme): void {
     for (const x of [this.phase, this.ab, this.bis, this.runde, ...this.punkte, this.seite0, ...this.pleiten, this.anschliesser, this.entlader, this.bester, ...this.rundenAus]) p.zahl(x);
+    for (const x of [this.strom.art, this.strom.ab]) p.zahl(x);
     if (this.scharf !== null) for (const x of [this.scharf.x, this.scharf.y, this.scharf.z, this.scharf.bis]) p.zahl(x);
     for (const m of this.mensch) p.wahr(m);
     for (const t of this.truppen) t.pruefe(p);
   }
+}
+
+/** Die Waffe am Boden, auf die jemand gerade schaut, oder null. Raum und Anzeige fragen dieselbe Stelle. */
+export function waffeImBlick(dinge: Iterable<Ding>, welt: Welt, weit: number, s: Pick<Spieler, 'x' | 'y' | 'z' | 'gier' | 'neigung'>): Ding | null {
+  let beste: Ding | null = null;
+  let wert = 0.35;
+  const vx = -sin(s.gier) * cos(s.neigung);
+  const vy = sin(s.neigung);
+  const vz = -cos(s.gier) * cos(s.neigung);
+  const auge = s.y + 1.5;
+  for (const d of dinge) {
+    if (d.art !== D_WAFFE) continue;
+    const dx = d.x - s.x;
+    const dy = d.y + 0.1 - auge;
+    const dz = d.z - s.z;
+    if (dx * dx + dz * dz > weit * weit || dy > 0.6 || dy < -2.4) continue;
+    const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const passt = l < 0.3 ? 1 : (dx * vx + dy * vy + dz * vz) / l;
+    if (passt <= wert || !welt.streckeFrei(s.x, auge, s.z, d.x, d.y + 0.15, d.z, 1)) continue;
+    wert = passt;
+    beste = d;
+  }
+  return beste;
 }
 
 export function inKaufzone(sim: Pick<Simulation, 'karte'>, s: Pick<Spieler, 'team' | 'x' | 'y' | 'z'>): boolean {

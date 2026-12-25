@@ -1,9 +1,11 @@
-import type { StartNachricht } from '../arbeiter/spiel.ts';
+import type { PauseNachricht, StartNachricht } from '../arbeiter/spiel.ts';
 
 /** Weg zum Raum. Für das restliche Spiel sind Web Worker und Server nicht zu unterscheiden. */
 export interface Verbindung {
   sende(daten: Uint8Array<ArrayBuffer>): void;
   schliesse(): void;
+  /** Hält die Simulation an. Fehlt online: Dort läuft das Spiel für alle weiter. */
+  pausiere?(an: boolean): void;
   /** Höchstens so viele Eingabe-Nachrichten je Sekunde. */
   readonly nachrichtenJeSekunde: number;
 }
@@ -24,6 +26,7 @@ export function verbindeLokal(start: StartNachricht, folgen: VerbindungsFolgen):
   return {
     sende: (daten) => w.postMessage(daten, [daten.buffer]),
     schliesse: () => w.terminate(),
+    pausiere: (an) => w.postMessage({ pause: an } satisfies PauseNachricht),
     nachrichtenJeSekunde: 1000,
   };
 }

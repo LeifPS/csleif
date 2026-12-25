@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { einstellungen } from '../einstellungen.ts';
-import { abschuesse, hud, imSpiel, leistung, schadensRichtungen, trefferZeichen } from './zustand.ts';
+import { MatchHud } from './match.tsx';
+import { WaffenZeichen, Zeichen } from './symbole.tsx';
+import { abschuesse, hud, imSpiel, kaufOffen, leistung, schadensRichtungen, trefferZeichen } from './zustand.ts';
 
 /** Größe des Fadenkreuzes in jedem Bild anpassen, ohne die Oberfläche neu aufzubauen. */
 let kreuzElement: HTMLElement | null = null;
@@ -144,17 +146,14 @@ function Abschussliste() {
             </>
           )}
           <span class="mit">
-            {a.durchWand && (
-              <svg viewBox="0 0 16 16" aria-label="durch die Wand">
-                <path d="M7 1h2v14H7zM1 7h4v2H1zM11 7l4 1-4 1z" />
-              </svg>
-            )}
-            {a.waffe}
-            {a.kopf && (
-              <svg viewBox="0 0 16 16" aria-label="Kopftreffer">
-                <path d="M8 1.500a5 5 0 0 1 5 5V9l-2 2v3H5v-3L3 9V6.500a5 5 0 0 1 5-5zM5 7v1.600h6V7z" fill-rule="evenodd" />
-              </svg>
-            )}
+            {a.durchWand && <Zeichen art="wand" />}
+            {a.waffenId === '' ? a.waffe : <WaffenZeichen id={a.waffenId} />}
+            {a.kopf && <Zeichen art="kopf" />}
+            <span class="nur-vorleser">
+              {a.waffe}
+              {a.durchWand ? ', durch die Wand' : ''}
+              {a.kopf ? ', Kopftreffer' : ''}
+            </span>
           </span>
           <b class={`team${a.opferTeam}`}>{a.opfer}</b>
         </li>
@@ -209,15 +208,16 @@ function LeistungsAnzeige() {
 
 export function Hud() {
   return (
-    <div class={`hud${imSpiel.value ? '' : ' pause'}`}>
+    <div class={`hud${imSpiel.value ? '' : kaufOffen.value ? ' einkauf' : ' pause'}`}>
       <Zielfernrohr />
       {hud.lebt.value && hud.zoom.value === 0 && hud.klasse.value !== 'praezision' && <Fadenkreuz />}
       <Trefferzeichen />
       <Schadensrichtung />
       {hud.lebt.value && <Zustand />}
       {hud.lebt.value && <Munition />}
-      <Plaetze />
+      {hud.lebt.value && <Plaetze />}
       <Abschussliste />
+      <MatchHud />
       <LeistungsAnzeige />
     </div>
   );

@@ -73,8 +73,8 @@ export class Eingabe implements EingabeQuelle {
   roh = true;
   /** Meldet Tasten, die nichts mit der Figur zu tun haben (Kaufen, Punktetafel, ...). */
   beiAktion: (a: Aktion, gedrueckt: boolean) => void = () => {};
-  /** Klick auf Feuer, im selben Moment und nicht erst beim nächsten Bild. */
-  beiFeuer: (zeit: number) => void = () => {};
+  /** Jede gedrückte Aktion, auch die der Figur. Fürs Zuschauen. */
+  beiDruck: (a: Aktion) => void = () => {};
   /** Eigene Figur, damit das Mausrad nur auf belegte Plätze springt. */
   figur: Spieler | null = null;
 
@@ -191,6 +191,7 @@ export class Eingabe implements EingabeQuelle {
 
   private loese(a: Aktion, an: boolean, zeit: number): void {
     if (an ? !this.aktiv || this.gehalten.has(a) : !this.gehalten.has(a)) return;
+    if (an) this.beiDruck(a);
     if (an) this.gehalten.add(a);
     else this.gehalten.delete(a);
     const bit = BITS[a];
@@ -202,7 +203,6 @@ export class Eingabe implements EingabeQuelle {
         wert = !this.wunsch(bit);
       }
       this.vorgaenge.push({ zeit, art: 'bit', bit, an: wert, gier: this.gier, neigung: this.neigung });
-      if (a === 'feuer' && an) this.beiFeuer(zeit);
       return;
     }
     const platz = PLAETZE[a];
@@ -250,6 +250,11 @@ export class Eingabe implements EingabeQuelle {
     const zeit = performance.now();
     for (const a of [...this.gehalten]) this.loese(a, false, zeit);
     this.radRest = 0;
+  }
+
+  /** Gibt es einen Klick, den noch kein Befehl enthält? */
+  get klickWartet(): boolean {
+    return this.vorgaenge.some((v) => v.art === 'bit' && v.bit === T_FEUER && v.an);
   }
 
   haelt(a: Aktion): boolean {

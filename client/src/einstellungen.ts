@@ -77,6 +77,13 @@ export interface Einstellungen {
   tonMusik: number;
   tonAnsagen: number;
   leistungZeigen: boolean;
+  /** Letzte Wahl im Startmenü. */
+  botStufe: number;
+  seite: 'egal' | 'nullphase' | 'netzwacht';
+  /** Lampen flackern bei laufendem Überlader nur schwach. */
+  flackernMildern: boolean;
+  /** Die Minikarte dreht sich mit dem Blick, sonst liegt Norden oben. */
+  karteDrehen: boolean;
   bewegungReduzieren: 'system' | 'an' | 'aus';
 }
 
@@ -148,6 +155,10 @@ export function standardEinstellungen(): Einstellungen {
     tonMusik: 0.6,
     tonAnsagen: 0.9,
     leistungZeigen: false,
+    botStufe: 1,
+    seite: 'egal',
+    flackernMildern: false,
+    karteDrehen: true,
     bewegungReduzieren: 'system',
   };
 }

@@ -245,6 +245,9 @@ button {
 .hud.pause {
   opacity: 0.35;
 }
+.hud.einkauf > :not(.kopfleiste) {
+  opacity: 0;
+}
 
 .kreuz {
   position: absolute;
@@ -616,6 +619,964 @@ button {
   text-align: right;
 }
 
+/* ---------- Match: Kopfleiste ---------- */
+.zeichen {
+  width: 1em;
+  height: 1em;
+  fill: currentcolor;
+  flex: none;
+}
+.waffenzeichen {
+  display: block;
+  fill: currentcolor;
+}
+.abschuesse .waffenzeichen {
+  height: 1.05em;
+  width: calc(1.05em * var(--seiten));
+  max-width: 4.6em;
+  fill: var(--weiss);
+}
+.kopfleiste {
+  position: absolute;
+  top: calc(var(--rand) * 0.7);
+  left: 50%;
+  width: min(33rem, 44vw);
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: 1fr 7.4rem 1fr;
+  align-items: center;
+  font-family: var(--schmal);
+}
+.kopfleiste .haelfte {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.9rem;
+}
+.kopfleiste .rechts {
+  justify-content: flex-start;
+}
+.kopfleiste ol {
+  display: flex;
+  gap: 0.32rem;
+}
+.kopfleiste li {
+  position: relative;
+  width: 13px;
+}
+.kopfleiste li svg {
+  display: block;
+  width: 13px;
+  height: 28px;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 80%));
+}
+.kopfleiste .kappe {
+  fill: #a9b6c4;
+}
+.kopfleiste .glas {
+  fill: rgb(11 18 29 / 72%);
+}
+.kopfleiste .glut {
+  fill: currentcolor;
+  transition: y 160ms ease-out, height 160ms ease-out;
+}
+.kopfleiste .draht {
+  fill: none;
+  stroke: #7d8a99;
+  stroke-width: 1.4;
+}
+.kopfleiste .durch {
+  opacity: 0.55;
+}
+.kopfleiste .ich::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  bottom: -5px;
+  height: 2px;
+  background: var(--weiss);
+}
+.kopfleiste .traegt {
+  position: absolute;
+  left: 50%;
+  top: -7px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+  background: var(--warnung);
+  transform: rotate(45deg);
+}
+.kopfleiste .punkte {
+  min-width: 1.3em;
+  font-size: 2.1rem;
+  font-weight: 600;
+  line-height: 1;
+  text-align: right;
+  color: var(--weiss);
+}
+.kopfleiste .rechts .punkte {
+  text-align: left;
+}
+.uhr {
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+}
+.uhr b {
+  font-size: 2.05rem;
+  font-weight: 600;
+}
+.uhr small {
+  margin-top: 0.12rem;
+  font-size: 0.95rem;
+  color: var(--leise);
+}
+.uhr.knapp b {
+  color: var(--warnung);
+}
+.uhr .puls {
+  display: grid;
+  font-size: 2.05rem;
+  color: var(--warnung);
+  animation: puls 340ms ease-out;
+}
+.uhr.laeuft small {
+  color: var(--weiss);
+}
+@keyframes puls {
+  0% {
+    transform: scale(1.35);
+    filter: drop-shadow(0 0 12px var(--warnung)) brightness(1.7);
+  }
+}
+.schiene {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 14px;
+  margin-top: 0.4rem;
+}
+.schiene path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.8;
+}
+
+/* ---------- Match: Minikarte ---------- */
+.minikarte {
+  position: absolute;
+  left: var(--rand);
+  bottom: calc(var(--rand) + 8.2rem);
+  width: 13rem;
+  height: 13rem;
+  background: rgb(11 18 29 / 58%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+}
+@media (max-height: 800px) {
+  .minikarte {
+    width: 10.5rem;
+    height: 10.5rem;
+    bottom: calc(var(--rand) + 7.6rem);
+  }
+}
+
+/* ---------- Match: Geld, Ansage, Hinweis ---------- */
+.geld {
+  position: absolute;
+  left: var(--rand);
+  bottom: calc(var(--rand) + 4.1rem);
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 0.7rem;
+  width: 20rem;
+  font: 600 1.55rem/1.2 var(--schmal);
+}
+.geld .bereich {
+  width: 100%;
+  font: 500 1.1rem/1.3 var(--schmal);
+  color: var(--leise);
+}
+.geld b {
+  font-weight: 600;
+  color: var(--natrium);
+}
+.geld .mehr,
+.geld .weniger {
+  font-size: 1.15rem;
+  color: var(--weiss);
+  animation: geldweg 2600ms ease-in forwards;
+}
+.geld .weniger {
+  color: var(--leise);
+}
+@keyframes geldweg {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  6%,
+  75% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.traegt-zange {
+  align-self: center;
+  display: grid;
+  font-size: 1.2rem;
+}
+
+.ansage {
+  position: absolute;
+  top: 17vh;
+  left: 50%;
+  width: min(42rem, 80vw);
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  text-align: center;
+  animation: ansage 180ms ease-out;
+}
+.ansage::before {
+  content: '';
+  position: absolute;
+  inset: -1.4rem 0 -1.2rem;
+  z-index: -1;
+  background: radial-gradient(closest-side, rgb(7 11 18 / 62%), transparent);
+}
+.ansage h2 {
+  font: 600 2.5rem/1.05 var(--schmal);
+  color: var(--weiss);
+}
+.ansage svg {
+  width: 26rem;
+  max-width: 100%;
+  height: 16px;
+  overflow: visible;
+}
+.ansage path {
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.5;
+  stroke-dasharray: 100 200;
+  animation: strom 420ms ease-out;
+}
+.ansage.ueberlader {
+  color: var(--warnung);
+}
+.ansage p {
+  color: var(--weiss);
+  font-size: 1.12rem;
+}
+.ansage .bester {
+  color: var(--leise);
+}
+@keyframes ansage {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -8px);
+  }
+}
+@keyframes strom {
+  from {
+    stroke-dasharray: 0 200;
+  }
+}
+
+.tipp {
+  position: absolute;
+  left: 50%;
+  top: 66vh;
+  transform: translateX(-50%);
+  font: 500 1.2rem/1.4 var(--schmal);
+  white-space: nowrap;
+  animation: auf 140ms ease-out;
+}
+.tipp kbd,
+.begleitet kbd {
+  margin-right: 0.25rem;
+  font: 600 1.05rem/1.45 var(--schmal);
+  text-shadow: none;
+}
+.einsatz {
+  position: absolute;
+  left: 50%;
+  top: 64vh;
+  width: 19rem;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.35rem;
+  text-align: center;
+  font: 500 1.25rem/1.2 var(--schmal);
+}
+.einsatz svg {
+  overflow: visible;
+}
+.einsatz path {
+  fill: none;
+  stroke: rgb(223 233 245 / 28%);
+  stroke-width: 4;
+}
+.einsatz .strom {
+  stroke: var(--natrium);
+  filter: drop-shadow(0 0 5px rgb(255 180 94 / 70%));
+}
+.einsatz circle {
+  fill: var(--natrium);
+}
+
+.begleitet {
+  position: absolute;
+  left: 50%;
+  bottom: var(--rand);
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  padding: 0.6rem 1.4rem;
+  background: rgb(11 18 29 / 72%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%);
+  font: 500 1.25rem/1.3 var(--schmal);
+}
+.begleitet .werte {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.begleitet .werte .zeichen:not(:first-child),
+.begleitet .werte .waffenzeichen {
+  margin-left: 0.7rem;
+}
+.begleitet .waffenzeichen {
+  height: 1.3em;
+  width: calc(1.3em * var(--seiten));
+}
+.begleitet .wechsel {
+  font-size: 1rem;
+  color: var(--leise);
+}
+
+/* ---------- Punktetafel ---------- */
+.punktetafel {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(58rem, 92vw);
+  transform: translate(-50%, -50%);
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.3rem 1.6rem;
+  background: var(--tafel);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+  text-shadow: none;
+  animation: auf 120ms ease-out;
+}
+.teamtafel {
+  width: 100%;
+  border-collapse: collapse;
+  font: 500 1.12rem/1 var(--schmal);
+  color: var(--weiss);
+}
+.teamtafel th,
+.teamtafel td {
+  padding: 0.42rem 0.55rem;
+  text-align: right;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.teamtafel thead th {
+  color: var(--leise);
+  font-size: 0.98rem;
+  border-bottom: 2px solid var(--teamfarbe);
+}
+.teamtafel thead .wer {
+  font-size: 1.45rem;
+  font-weight: 600;
+  color: var(--teamfarbe);
+}
+.teamtafel thead .wer b {
+  margin-left: 0.5rem;
+  color: var(--weiss);
+}
+.teamtafel.team1 {
+  --teamfarbe: #ff7ab9;
+}
+.teamtafel.team2 {
+  --teamfarbe: var(--netzwacht);
+}
+.teamtafel .wer {
+  width: 40%;
+  text-align: left;
+}
+.teamtafel td {
+  min-width: 4.2rem;
+}
+.teamtafel .waffe {
+  width: 8rem;
+  padding-block: 0;
+}
+.teamtafel .waffenzeichen {
+  height: 1.25rem;
+  width: calc(1.25rem * var(--seiten));
+  max-width: 7rem;
+  margin-left: auto;
+  color: var(--leise);
+}
+.teamtafel .betrag {
+  width: 6.5rem;
+  color: var(--natrium);
+}
+.teamtafel tbody tr + tr > * {
+  border-top: 1px solid rgb(159 177 198 / 10%);
+}
+.teamtafel .ich > * {
+  background: rgb(255 180 94 / 12%);
+}
+.teamtafel .aus > * {
+  color: rgb(159 177 198 / 62%);
+}
+.teamtafel em {
+  margin-left: 0.6rem;
+  font-style: normal;
+  font-size: 0.95rem;
+  color: var(--warnung);
+}
+.rundenverlauf {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  height: 3.1rem;
+  padding: 0 0.4rem;
+}
+.rundenverlauf::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: var(--linie);
+}
+.rundenverlauf li {
+  position: relative;
+  display: grid;
+  width: 1.35rem;
+  height: 100%;
+  align-items: center;
+}
+.rundenverlauf .oben {
+  align-items: start;
+}
+.rundenverlauf .unten {
+  align-items: end;
+}
+.rundenverlauf .halbzeit {
+  margin-left: 1.3rem;
+}
+.rundenverlauf .halbzeit::before {
+  content: '';
+  position: absolute;
+  left: -1.1rem;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--leise);
+}
+.rundenverlauf svg {
+  width: 100%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2.4;
+}
+.rundenverlauf .flaeche {
+  fill: currentcolor;
+  stroke: none;
+}
+.rundenverlauf .offen {
+  color: var(--stahl);
+}
+.rundenverlauf .offen circle {
+  fill: currentcolor;
+  stroke: none;
+}
+
+/* ---------- Kaufmenü ---------- */
+.kaufen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1.1rem;
+  padding: 6.5rem 2vw 2rem;
+  background: rgb(7 11 18 / 74%);
+  animation: auf 130ms ease-out;
+}
+.kaufen > * {
+  width: min(86rem, 96vw);
+}
+.kaufen header {
+  display: flex;
+  align-items: baseline;
+  gap: 1.4rem;
+}
+.kaufen h2 {
+  font: 700 2.1rem/1 var(--schmal);
+}
+.kaufen .geldstand {
+  font: 600 2.1rem/1 var(--schmal);
+  color: var(--natrium);
+}
+.kaufen .rest {
+  margin-left: auto;
+  font: 500 1.3rem/1 var(--schmal);
+  color: var(--leise);
+}
+.regale {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.35fr);
+  gap: 0 1rem;
+  min-height: 24rem;
+}
+.regale section {
+  transition: opacity var(--kurz);
+}
+.regale .blass {
+  opacity: 0.32;
+}
+.regale h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: 600 1.25rem/1.2 var(--schmal);
+}
+.zweig {
+  width: 100%;
+  height: 14px;
+  margin: 0.35rem 0 0.5rem;
+}
+.zweig path {
+  fill: none;
+  stroke: var(--stahl);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  transition: stroke var(--kurz);
+}
+.gewaehlt .zweig path {
+  stroke: var(--natrium);
+}
+.ziffer {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.35rem;
+  height: 1.35rem;
+  font: 600 0.98rem/1 var(--schmal);
+  color: var(--leise);
+  background: rgb(51 80 111 / 45%);
+  transition: background var(--kurz), color var(--kurz);
+}
+.ziffer.an {
+  background: var(--natrium);
+  color: #1a1206;
+}
+.regale ol {
+  display: grid;
+  gap: 0.45rem;
+}
+.ware {
+  position: relative;
+  display: grid;
+  grid-template: 'ziffer bild' 3.1rem 'name name' auto 'preis preis' auto / 1.35rem 1fr;
+  gap: 0.1rem 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.75rem 0.6rem;
+  border: 0;
+  background: rgb(22 35 58 / 92%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%);
+  text-align: left;
+  font-family: var(--schmal);
+  transition: background var(--kurz);
+}
+.ware:hover,
+.ware:focus-visible {
+  background: rgb(44 66 97 / 96%);
+  outline: none;
+}
+.ware .ziffer {
+  grid-area: ziffer;
+}
+.ware .bild {
+  grid-area: bild;
+  display: grid;
+  place-items: center end;
+}
+.ware .waffenzeichen {
+  max-width: 100%;
+  height: 2.5rem;
+  width: calc(2.5rem * var(--seiten));
+}
+.ware .bild .zeichen {
+  font-size: 2.1rem;
+}
+.ware .name {
+  grid-area: name;
+  font-size: 1.22rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.ware .preis {
+  grid-area: preis;
+  font-size: 1.08rem;
+  line-height: 1.2;
+  color: var(--natrium);
+}
+.ware.zu .bild,
+.ware.zu .name {
+  opacity: 0.45;
+}
+.ware.zu .preis {
+  color: var(--leise);
+}
+.ware.hat {
+  background: rgb(22 35 58 / 55%);
+}
+.ware.hat .preis {
+  color: var(--weiss);
+}
+.ware.wackelt {
+  animation: wackelt 180ms ease-out;
+}
+@keyframes wackelt {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
+}
+.einzelheiten {
+  display: grid;
+  align-content: start;
+  gap: 0.55rem;
+  padding: 1rem 1.2rem;
+  background: rgb(13 21 34 / 92%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
+  font-size: 1rem;
+}
+.einzelheiten.leer {
+  color: var(--leise);
+}
+.einzelheiten h3 {
+  font-size: 1.7rem;
+}
+.einzelheiten .klasse {
+  color: var(--leise);
+}
+.einzelheiten .gross {
+  width: 100%;
+  height: 5.5rem;
+  margin: 0.4rem 0;
+}
+.einzelheiten dl {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.3rem;
+}
+.einzelheiten dl div {
+  display: grid;
+  grid-template-columns: 7.4rem 1fr;
+  align-items: center;
+}
+.einzelheiten dt {
+  color: var(--leise);
+  font-size: 0.95rem;
+}
+.einzelheiten dd {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  font: 600 1.08rem/1 var(--schmal);
+}
+.einzelheiten dd i {
+  flex: 1;
+  height: 4px;
+  background: linear-gradient(var(--natrium), var(--natrium)) 0 0 / calc(100% * var(--anteil)) 100% no-repeat, var(--linie);
+}
+.kaufen footer {
+  display: flex;
+  align-items: stretch;
+  gap: 1rem;
+}
+.kaufen footer button {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.9rem;
+  border: 0;
+  background: rgb(22 35 58 / 92%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%);
+  font: 600 1.1rem/1.15 var(--schmal);
+  text-align: left;
+  transition: background var(--kurz), opacity var(--kurz);
+}
+.kaufen footer button:hover:not(:disabled),
+.kaufen footer button:focus-visible {
+  background: rgb(44 66 97 / 96%);
+  outline: none;
+}
+.kaufen footer button[aria-pressed='true'] {
+  background: var(--stahl);
+  box-shadow: inset 0 -3px var(--natrium);
+}
+.kaufen footer button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.kaufen footer small {
+  display: block;
+  font: 400 0.88rem/1.3 var(--text);
+  color: var(--leise);
+}
+.freunde {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font: 600 1.15rem/1.1 var(--schmal);
+}
+.freunde .wem {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: 0.5rem;
+  white-space: nowrap;
+}
+.kaufen .freunde button {
+  flex: 0 1 11.5rem;
+  min-width: 0;
+}
+.freunde .name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.freunde small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.freunde .waffenzeichen {
+  height: 1.05rem;
+  width: calc(1.05rem * var(--seiten));
+  color: var(--leise);
+}
+.wiederholen {
+  flex: none;
+  width: 16.5rem;
+}
+.wiederholen span:last-child {
+  min-width: 0;
+}
+.wiederholen small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.kaufen .zu {
+  flex: none;
+}
+@media (max-height: 800px) {
+  .kaufen {
+    gap: 0.7rem;
+    padding: 5.6rem 2vw 1rem;
+  }
+  .kaufen .ware {
+    grid-template-rows: 2.6rem auto auto;
+    padding-block: 0.4rem 0.45rem;
+  }
+  .kaufen .einzelheiten {
+    gap: 0.35rem;
+    padding-block: 0.7rem;
+  }
+  .einzelheiten .gross {
+    height: 4.2rem;
+    margin: 0;
+  }
+}
+@media (max-width: 1350px) {
+  .freunde .waffenzeichen {
+    display: none;
+  }
+}
+
+/* ---------- Auswertung ---------- */
+.auswertung {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  display: grid;
+  background: rgb(9 14 23 / 90%);
+  animation: auf 200ms ease-out;
+}
+.auswertung .inhalt {
+  width: min(80rem, 92vw);
+  margin: auto;
+  padding: 5rem 0 2.5rem;
+  display: grid;
+  gap: 1.5rem;
+}
+.auswertung header {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: baseline;
+  gap: 0 1.6rem;
+}
+.auswertung h1 {
+  font: 700 4rem/0.95 var(--schmal);
+}
+.auswertung .ergebnis {
+  font: 500 1.9rem/1 var(--schmal);
+  color: var(--leise);
+}
+.auswertung .ergebnis b {
+  color: var(--natrium);
+  font-size: 2.7rem;
+}
+.auswertung .beste {
+  text-align: right;
+  color: var(--leise);
+}
+.auswertung .tafeln {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2.4rem;
+}
+.auswertung .teamtafel .wer {
+  width: 34%;
+}
+.auswertung .teamtafel td {
+  min-width: 0;
+}
+.auswertung nav {
+  display: grid;
+  grid-template-columns: 18rem 14rem;
+  align-items: end;
+  gap: 2rem;
+}
+.geldverlauf {
+  margin: 0;
+  max-width: 62rem;
+}
+.geldverlauf figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 1.6rem;
+  color: var(--leise);
+}
+.geldverlauf output b {
+  color: var(--weiss);
+}
+.geldverlauf svg {
+  display: block;
+  width: 100%;
+  font: 500 12px var(--schmal);
+}
+.geldverlauf svg:focus-visible {
+  outline-offset: 0;
+}
+.geldverlauf path {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.geldverlauf .raster path {
+  stroke: rgb(159 177 198 / 14%);
+  stroke-width: 1;
+}
+.geldverlauf text {
+  fill: var(--leise);
+}
+.geldverlauf .name {
+  fill: var(--weiss);
+  font-size: 13.5px;
+}
+.geldverlauf .name.leise {
+  fill: var(--leise);
+}
+.geldverlauf .wechsel path,
+.geldverlauf .lot path {
+  stroke: rgb(159 177 198 / 45%);
+  stroke-width: 1;
+}
+.geldverlauf path.eigen {
+  stroke: var(--natrium);
+}
+.geldverlauf path.gegner {
+  stroke: #7f94ad;
+}
+.geldverlauf circle {
+  stroke: #0d1522;
+  stroke-width: 2;
+}
+.geldverlauf circle.eigen {
+  fill: var(--natrium);
+}
+.geldverlauf circle.gegner {
+  fill: #7f94ad;
+}
+
+/* ---------- Matchwahl im Startbild ---------- */
+.start .block.breit {
+  max-width: 34rem;
+}
+.matchwahl {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 0.8rem;
+}
+.matchwahl .wahl {
+  grid-template-columns: 1fr;
+  gap: 0.4rem;
+}
+.matchwahl .wahl .name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.8rem;
+  min-height: 1.6rem;
+}
+.textfeld {
+  display: grid;
+  gap: 0.4rem;
+}
+.textfeld input {
+  width: 16rem;
+  padding: 0.45rem 0.1rem;
+  border: 0;
+  border-bottom: 2px solid var(--stahl);
+  background: none;
+  font: 600 1.35rem/1.2 var(--schmal);
+  transition: border-color var(--kurz);
+}
+.textfeld input:focus {
+  outline: none;
+  border-color: var(--natrium);
+}
+.textfeld input::placeholder {
+  color: var(--beton);
+}
+
 /* ---------- Pause ---------- */
 .pause:not(.hud) {
   position: fixed;
@@ -638,6 +1599,10 @@ button {
   max-height: 96vh;
   overflow: auto;
   padding: 1rem 0.4rem;
+}
+.pause .seite {
+  margin: 0.5rem 0 0.6rem;
+  color: var(--leise);
 }
 .tafel h2,
 .einstellungen h2,

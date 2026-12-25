@@ -69,6 +69,13 @@ export class Blick {
     this.schlagNick.stoss(s * 0.35);
   }
 
+  /** Der Überlader geht in der Nähe hoch. `staerke` 0..1. */
+  wucht(staerke: number): void {
+    this.schlagRoll.stoss(staerke * (Math.random() < 0.5 ? -1.6 : 1.6));
+    this.schlagNick.stoss(staerke * 1.5);
+    this.senke.stoss(-staerke * 0.7);
+  }
+
   neu(): void {
     this.letzterTakt = -1;
     this.stufenHoehe = 0;

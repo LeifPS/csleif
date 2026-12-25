@@ -12,6 +12,8 @@ export const fehlerText = signal('');
 /** Hat das Spiel die Maus? Wenn nicht, liegt das Pausenmenü darüber. */
 export const imSpiel = signal(false);
 export const sperrHinweis = signal('');
+/** Hat das Spiel die Maus schon einmal gehabt? Vorher heißt es nicht „Pause“. */
+export const begonnen = signal(false);
 
 export const hud = {
   lebt: signal(true),
@@ -39,6 +41,8 @@ export interface Abschuss {
   opferTeam: number;
   helfer: string;
   waffe: string;
+  /** Leer, wenn keine Waffe im Spiel war. */
+  waffenId: string;
   kopf: boolean;
   durchWand: boolean;
   ich: boolean;
@@ -72,6 +76,80 @@ export const stand = {
   stoppzeit: signal<number | null>(null),
   streuung: signal(0),
 };
+
+/** Ein Spieler in der Punktetafel. Geld, Ausrüstung und LP kennt man nur vom eigenen Team. */
+export interface MatchZeile {
+  nr: number;
+  name: string;
+  team: number;
+  istBot: boolean;
+  ich: boolean;
+  verbunden: boolean;
+  ping: number;
+  lebt: boolean;
+  offen: boolean;
+  ueberlader: boolean;
+  entladezange: boolean;
+  helm: boolean;
+  aus: number;
+  tode: number;
+  hilfen: number;
+  schaden: number;
+  geld: number;
+  prim: number;
+  sek: number;
+  ruestung: number;
+  lp: number;
+  schuesse: number;
+  treffer: number;
+  kopftreffer: number;
+}
+
+/** Große Meldung oben in der Mitte. */
+export interface Ansage {
+  id: number;
+  art: 'runde' | 'ueberlader' | 'ende';
+  team: number;
+  titel: string;
+  text: string;
+  bester: { name: string; team: number; text: string } | null;
+}
+
+export interface Tipp {
+  aktion: 'benutzen' | 'kaufen';
+  text: string;
+}
+
+/** Alles, was nur ein Match hat. */
+export const match = {
+  an: signal(false),
+  phase: signal(0),
+  runde: signal(0),
+  /** Volle Sekunden bis zum Ende der Phase. */
+  sekunden: signal(0),
+  team: signal(0),
+  /** Eigenes Team, Gegner. */
+  punkte: signal<readonly [number, number]>([0, 0]),
+  zeilen: signal<MatchZeile[]>([]),
+  /** Alle bisherigen Runden aus eigener Sicht. */
+  verlauf: signal<{ gewonnen: boolean; team: number; grund: number }[]>([]),
+  geldVerlauf: signal<{ eigen: number; gegner: number }[]>([]),
+  geld: signal(0),
+  geldAenderung: signal<{ id: number; betrag: number } | null>(null),
+  zange: signal(false),
+  darfKaufen: signal(false),
+  kaufSekunden: signal(0),
+  /** Knoten, an dem der Überlader läuft. */
+  scharf: signal<'A' | 'B' | null>(null),
+  /** Zählt mit jedem Schlag des Überladers hoch. */
+  puls: signal(0),
+  bereich: signal(''),
+  einsatz: signal<'anschliessen' | 'entladen' | null>(null),
+  tipp: signal<Tipp | null>(null),
+  ansage: signal<Ansage | null>(null),
+  begleitet: signal<number>(-1),
+};
+export const kaufOffen = signal(false);
 
 export const werkstattOffen = signal(false);
 export const spielDaten = signal<Daten | null>(null);

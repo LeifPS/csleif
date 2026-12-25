@@ -48,10 +48,10 @@ export function pulsStand(s: Strom, takt: number): number {
 
 /**
  * Leistung einer Lampe, 1 ist normal. Reine Funktion von Zustand und Zeit: Client, Server und Bots sehen dasselbe Licht.
- * `takt` darf ein Bruchteil sein.
+ * `takt` darf ein Bruchteil sein. Notlicht hängt nicht am Netz und brennt immer gleich.
  */
-export function lampenLeistung(s: Strom, takt: number, nr: number, l: Pick<Lampe, 'pos'>): number {
-  if (s.art === STROM_RUHIG) return 1;
+export function lampenLeistung(s: Strom, takt: number, nr: number, l: Pick<Lampe, 'pos' | 'notlicht'>): number {
+  if (s.art === STROM_RUHIG || l.notlicht) return 1;
   const dx = l.pos[0] - s.x;
   const dy = l.pos[1] - s.y;
   const dz = l.pos[2] - s.z;

@@ -55,6 +55,8 @@ export class Testnetz {
   private readonly rohre: { hin: Rohr; her: Rohr }[] = [];
   private readonly bilder: { k: Klient; quelle: EingabeQuelle; naechstes: number; abstand: number }[] = [];
   private raumFaellig = 0;
+  /** Der Raum rechnet gerade nicht, etwa weil der Rechner überlastet ist. */
+  raumSteht = false;
   private readonly z = new Zufall(77);
   private marke = 0;
 
@@ -108,7 +110,7 @@ export class Testnetz {
         r.hin.liefere(this.jetzt);
         r.her.liefere(this.jetzt);
       }
-      if (this.jetzt >= this.raumFaellig) this.raumFaellig = this.jetzt + this.raum.vorwaerts(this.jetzt);
+      if (!this.raumSteht && this.jetzt >= this.raumFaellig) this.raumFaellig = this.jetzt + this.raum.vorwaerts(this.jetzt);
       for (const b of this.bilder) {
         if (this.jetzt < b.naechstes) continue;
         b.naechstes += b.abstand;

@@ -365,7 +365,7 @@ export class Klient {
     }
     this.stelleAnzeige(takt, jetzt);
     this.stelleUhr(takt, vorlauf, jetzt);
-    this.gleicheAb(takt);
+    this.gleicheAb(takt, jetzt);
   }
 
   /** Verfolgt, wann Schnappschüsse ankommen, und legt den Abstand der Anzeige so knapp wie möglich fest. */
@@ -425,11 +425,27 @@ export class Klient {
     // Nach oben schnell nachregeln (sonst gehen Eingaben verloren), nach unten in Ruhe.
     const schritt = heftig ? fehlt : fehlt > 0 ? Math.min(1, fehlt) * 0.6 : Math.max(-1, fehlt) * 0.25;
     this.uhrNull -= schritt / TAKTE_JE_MS;
+    if (fehlt < -10) {
+      // Der Raum stand still, wir nicht. Statt zu warten, bis er uns einholt, fangen wir bei seinem Stand neu an.
+      this.naechste = Math.max(takt + 1, Math.floor(this.befehlsTakt(jetzt)));
+      this.ungesendet = this.naechste;
+      kopiereSpieler(this.vomRaum, this.ich);
+      kopiereSpieler(this.vomRaum, this.verlauf[takt % RING]!);
+      for (const b of this.befehle) b.nr = -1;
+    }
     this.uhrPause = Math.ceil((this.laufzeit * TAKTE_JE_MS) / this.willkommen!.abstand) + 1;
   }
 
   private stelleBefehlsTakt(takt: number, jetzt: number): void {
     this.uhrNull = jetzt - takt / TAKTE_JE_MS;
+  }
+
+  /** Nach einer Pause des Raums: Die Uhren machen da weiter, wo sie standen. */
+  verschiebeUhr(ms: number): void {
+    this.uhrNull += ms;
+    this.anzeigeVersatz -= ms * TAKTE_JE_MS;
+    this.fehlerZeit += ms;
+    this.letzteSendung += ms;
   }
 
   /** Befehlstakt (mit Bruchteil) zu einer Uhrzeit in ms. */
@@ -438,15 +454,25 @@ export class Klient {
   }
 
   /** Vergleicht die Vorhersage mit dem Raum und rechnet bei Abweichung alle offenen Befehle neu. */
-  private gleicheAb(takt: number): void {
+  private gleicheAb(takt: number, jetzt: number): void {
     const s = this.ich;
     if (!this.hatZustand || takt >= this.naechste) {
       // Erster Stand, oder der Raum ist weiter als wir: übernehmen.
       kopiereSpieler(this.vomRaum, s);
+      // Wer in ein laufendes Spiel kommt, hat den eigenen Auftritt verpasst und braucht trotzdem die Blickrichtung.
+      if (!this.hatZustand) this.wartend.push({ e: { art: 'auftritt', nr: this.willkommen!.nr, gier: s.gier }, takt });
       this.hatZustand = true;
       if (takt >= this.naechste) {
         this.naechste = takt + 1;
         this.ungesendet = Math.max(this.ungesendet, this.naechste);
+        // Hängt die Uhr dauerhaft hinterher (Pause, Aussetzer), entstünde nie wieder ein Befehl, der sie nachstellt.
+        if (this.befehlsTakt(jetzt) < takt + 1) {
+          this.stelleBefehlsTakt(takt + 3, jetzt);
+          this.uhrEinschwingen = 30;
+          this.uhrPause = 0;
+          this.vorlaufMin = Infinity;
+          this.vorlaufMessungen = 0;
+        }
       }
       kopiereSpieler(s, this.verlauf[takt % RING]!);
       return;

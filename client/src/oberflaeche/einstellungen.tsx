@@ -43,6 +43,16 @@ const GRUPPEN: readonly (readonly [string, readonly (readonly [Aktion, string])[
     ],
   ],
   [
+    'Match',
+    [
+      ['benutzen', 'Aufheben, anschließen, entladen'],
+      ['ablegen', 'Waffe fallen lassen'],
+      ['ueberlader', 'Überlader nehmen'],
+      ['kaufen', 'Einkaufen'],
+      ['punkte', 'Punktetafel'],
+    ],
+  ],
+  [
     'Anzeige',
     [
       ['werkstatt', 'Werkstatt'],
@@ -255,6 +265,8 @@ export function Einstellungsfenster(p: { schliesse: () => void }) {
             />
             <Regler name="Auflösung" wert={e.aufloesung} min={0.5} max={1} schritt={0.05} zeige={prozent} hinweis="Weniger ist schneller, aber unschärfer" beiAenderung={(x) => aendere({ aufloesung: x })} />
             <Schalter name="Ältere Technik benutzen" hinweis="WebGL2 statt WebGPU, falls das Bild Fehler zeigt" an={e.webgl} beiAenderung={(an) => aendere({ webgl: an })} />
+            <Schalter name="Flackern abschwächen" hinweis="Lampen pulsieren bei laufendem Überlader nur leicht" an={e.flackernMildern} beiAenderung={(an) => aendere({ flackernMildern: an })} />
+            <Schalter name="Minikarte mitdrehen" hinweis="Sonst liegt der Stausee immer oben" an={e.karteDrehen} beiAenderung={(an) => aendere({ karteDrehen: an })} />
             <Schalter name="Leistung anzeigen" an={e.leistungZeigen} beiAenderung={(an) => aendere({ leistungZeigen: an })} />
           </>
         )}
