@@ -1,0 +1,9 @@
+{
+  "lebenspunkte": 100,
+  "ruestungMax": 100,
+  "zonen": { "kopf": 4, "brust": 1, "bauch": 1.25, "beine": 0.75 },
+  "ruestungVerschleiss": 0.5,
+  "durchKoerperVerlust": 0.45,
+  "mindestSchaden": 1,
+  "rueckspulenMaxMs": 200
+}

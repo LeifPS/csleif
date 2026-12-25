@@ -1,0 +1,16 @@
+[
+  { "id": "beton",    "name": "Beton",      "grundVerlust": 0.5,  "verlustProMeter": 9,   "maxDicke": 0.03, "schritt": "hart",    "leitet": false, "einschlag": "staub",    "schrittLaut": 1.0 },
+  { "id": "stahl",    "name": "Stahl",      "grundVerlust": 0.8,  "verlustProMeter": 40,  "maxDicke": 0.0,  "schritt": "metall",  "leitet": true,  "einschlag": "funken",   "schrittLaut": 1.15 },
+  { "id": "blech",    "name": "Blech",      "grundVerlust": 0.14, "verlustProMeter": 3.2, "maxDicke": 0.09, "schritt": "metall",  "leitet": true,  "einschlag": "funken",   "schrittLaut": 1.15 },
+  { "id": "gitter",   "name": "Gitterrost", "grundVerlust": 0.0,  "verlustProMeter": 0,   "maxDicke": 9.0,  "schritt": "gitter",  "leitet": true,  "einschlag": "funken",   "schrittLaut": 1.2 },
+  { "id": "holz",     "name": "Holz",       "grundVerlust": 0.09, "verlustProMeter": 1.1, "maxDicke": 0.35, "schritt": "holz",    "leitet": false, "einschlag": "splitter", "schrittLaut": 1.0 },
+  { "id": "gips",     "name": "Gips",       "grundVerlust": 0.07, "verlustProMeter": 1.0, "maxDicke": 0.25, "schritt": "hart",    "leitet": false, "einschlag": "staub",    "schrittLaut": 0.95 },
+  { "id": "glas",     "name": "Glas",       "grundVerlust": 0.02, "verlustProMeter": 0.5, "maxDicke": 0.5,  "schritt": "hart",    "leitet": false, "einschlag": "glas",     "schrittLaut": 1.0 },
+  { "id": "erde",     "name": "Erde",       "grundVerlust": 0.4,  "verlustProMeter": 6,   "maxDicke": 0.05, "schritt": "weich",   "leitet": false, "einschlag": "erde",     "schrittLaut": 0.8 },
+  { "id": "kies",     "name": "Kies",       "grundVerlust": 0.4,  "verlustProMeter": 6,   "maxDicke": 0.05, "schritt": "kies",    "leitet": false, "einschlag": "staub",    "schrittLaut": 1.15 },
+  { "id": "fliese",   "name": "Fliesen",    "grundVerlust": 0.4,  "verlustProMeter": 7,   "maxDicke": 0.04, "schritt": "fliese",  "leitet": false, "einschlag": "staub",    "schrittLaut": 1.05 },
+  { "id": "gummi",    "name": "Gummi",      "grundVerlust": 0.2,  "verlustProMeter": 2.5, "maxDicke": 0.12, "schritt": "weich",   "leitet": false, "einschlag": "staub",    "schrittLaut": 0.75 },
+  { "id": "wasser",   "name": "Wasser",     "grundVerlust": 0.3,  "verlustProMeter": 1.5, "maxDicke": 0.8,  "schritt": "wasser",  "leitet": true,  "einschlag": "spritzer", "schrittLaut": 1.25 },
+  { "id": "scherben", "name": "Scherben",   "grundVerlust": 0.0,  "verlustProMeter": 0,   "maxDicke": 9.0,  "schritt": "scherben","leitet": false, "einschlag": "glas",     "schrittLaut": 1.6 },
+  { "id": "laub",     "name": "Laub",       "grundVerlust": 0.02, "verlustProMeter": 0.1, "maxDicke": 5.0,  "schritt": "weich",   "leitet": false, "einschlag": "splitter", "schrittLaut": 0.9 }
+]

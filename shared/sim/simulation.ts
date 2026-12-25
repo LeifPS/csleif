@@ -1,0 +1,397 @@
+import { neueDaten, type Daten, type WaffenDaten } from '../daten/daten.ts';
+import { Zufall } from '../mathe/zufall.ts';
+import { MASKE_KUGEL, neuerTreffer } from '../welt/kollision.ts';
+import { Welt } from '../welt/welt.ts';
+import type { Karte } from '../karten/karte.ts';
+import { KugelBahn, grundSchaden, kugelRichtung, schadenNachRuestung, verfolgeKugel, type Richtung, type SchadensErgebnis, type SchussAbgabe } from './ballistik.ts';
+import { leererBefehl, type Befehl } from './befehl.ts';
+import { TAKT_RATE, bewege, neueFolgen, type BewegungsUmgebung, type Nachbar } from './bewegung.ts';
+import type { Ereignis } from './ereignisse.ts';
+import { ANZAHL_GELENKE, ZONE_KOPF, berechneHaltung, trefferZone, type KoerperTreffer } from './haltung.ts';
+import { blick, fuehreHaende, type HandUmgebung } from './handhabung.ts';
+import { Pruefsumme } from './pruefsumme.ts';
+import { Spieler, augenHoehe, festigeSpieler, koerperHoehe, waffenTempo } from './spieler.ts';
+import { Verlauf, leereHaltung } from './verlauf.ts';
+
+/** Spielregeln eines Modus. Die Simulation selbst kennt nur Körper, Waffen und Treffer. */
+export interface Modus {
+  readonly id: string;
+  beginne(sim: Simulation): void;
+  vorTakt(sim: Simulation): void;
+  nachTakt(sim: Simulation): void;
+  beiAus(sim: Simulation, opfer: Spieler, taeter: Spieler | null): void;
+  /** Darf dieser Spieler sich bewegen bzw. feuern? */
+  darfLaufen(sim: Simulation, s: Spieler): boolean;
+  darfFeuern(sim: Simulation, s: Spieler): boolean;
+  pruefe(p: Pruefsumme): void;
+}
+
+export interface Statistik {
+  aus: number;
+  tode: number;
+  hilfen: number;
+  schaden: number;
+  schuesse: number;
+  treffer: number;
+  kopftreffer: number;
+}
+
+const neueStatistik = (): Statistik => ({ aus: 0, tode: 0, hilfen: 0, schaden: 0, schuesse: 0, treffer: 0, kopftreffer: 0 });
+
+interface OffenerSchuss {
+  s: Spieler;
+  w: WaffenDaten;
+  a: SchussAbgabe;
+  sicht: number;
+  nah: boolean;
+}
+
+export interface SimOptionen {
+  karte: Karte;
+  modus: Modus;
+  seed: number;
+  daten?: Daten;
+  plaetze?: number;
+}
+
+export class Simulation {
+  readonly karte: Karte;
+  readonly daten: Daten;
+  readonly welt: Welt;
+  readonly modus: Modus;
+  readonly seed: number;
+  readonly zufall: Zufall;
+  /** Takt, der als Nächstes gerechnet wird. */
+  takt = 1;
+  readonly spieler: Spieler[] = [];
+  readonly statistik: Statistik[] = [];
+  /** Ereignisse des zuletzt gerechneten Takts. */
+  ereignisse: Ereignis[] = [];
+  readonly verlauf: Verlauf;
+
+  private readonly nachbarn: Nachbar[] = [];
+  private readonly bewegung: BewegungsUmgebung;
+  private readonly hand: HandUmgebung;
+  private readonly folgen = neueFolgen();
+  private offen: OffenerSchuss[] = [];
+  private aktuellerBefehl: Befehl = leererBefehl();
+  private readonly leer = leererBefehl();
+  /** Je Opfer: Schaden durch jeden Gegner in diesem Leben, für Hilfen. */
+  private readonly schadenVon: Float64Array;
+  private readonly plaetze: number;
+
+  constructor(o: SimOptionen) {
+    this.karte = o.karte;
+    this.daten = o.daten ?? neueDaten();
+    this.modus = o.modus;
+    this.seed = o.seed | 0;
+    this.zufall = new Zufall(o.seed);
+    this.plaetze = o.plaetze ?? 16;
+    this.welt = new Welt(o.karte.bloecke, [], o.karte.glas.length);
+    this.verlauf = new Verlauf(this.plaetze);
+    this.schadenVon = new Float64Array(this.plaetze * this.plaetze);
+    this.bewegung = { welt: this.welt, daten: this.daten, leitern: o.karte.leitern, nachbarn: this.nachbarn };
+    this.hand = {
+      daten: this.daten,
+      takt: 0,
+      seed: this.seed,
+      feuerGesperrt: false,
+      schuss: (s, w, a) => {
+        this.statistik[s.nr]!.schuesse++;
+        this.offen.push({ s, w, a, sicht: this.aktuellerBefehl.sichtTakt, nah: false });
+      },
+      nahkampf: (s, w, a) => {
+        this.offen.push({ s, w, a, sicht: this.aktuellerBefehl.sichtTakt, nah: true });
+      },
+      handGeraeusch: (s, was) => {
+        this.melde({ art: 'hand', nr: s.nr, x: s.x, y: s.y + 1.2, z: s.z, was, waffe: s.platz === 0 ? s.prim : s.platz === 1 ? s.sek : 0 });
+      },
+    };
+    this.modus.beginne(this);
+  }
+
+  melde(e: Ereignis): void {
+    this.ereignisse.push(e);
+  }
+
+  neuerSpieler(name: string, istBot: boolean): Spieler {
+    const s = new Spieler(this.spieler.length);
+    if (s.nr >= this.plaetze) throw new Error('Alle Plätze sind belegt.');
+    s.name = name;
+    s.istBot = istBot;
+    this.spieler.push(s);
+    this.statistik.push(neueStatistik());
+    return s;
+  }
+
+  /** Stellt einen Spieler frisch auf die Karte. Ausrüstung bestimmt der Modus. */
+  stelleAuf(s: Spieler, x: number, y: number, z: number, gier: number): void {
+    s.lebt = true;
+    s.lp = this.daten.treffer.lebenspunkte;
+    s.x = Math.fround(x);
+    s.y = Math.fround(y + 0.003);
+    s.z = Math.fround(z);
+    s.vx = 0;
+    s.vy = 0;
+    s.vz = 0;
+    s.gier = Math.fround(gier);
+    s.neigung = 0;
+    s.vorGier = s.gier;
+    s.vorNeigung = 0;
+    s.duck = 0;
+    s.vorX = s.x;
+    s.vorY = s.y;
+    s.vorZ = s.z;
+    s.vorAuge = Math.fround(s.y + this.daten.bewegung.augeStehend);
+    s.amBoden = true;
+    s.leiter = -1;
+    s.langsam = 0;
+    s.landung = 0;
+    s.sprungErmuedung = 0;
+    s.gangStaerke = 0;
+    for (let i = 0; i < this.plaetze; i++) this.schadenVon[s.nr * this.plaetze + i] = 0;
+    this.melde({ art: 'auftritt', nr: s.nr });
+  }
+
+  /**
+   * Rechnet genau einen Takt. `befehle[nr]` ist die Eingabe des Spielers; fehlt sie, steht er still und schaut weiter
+   * in dieselbe Richtung.
+   */
+  schritt(befehle: readonly (Befehl | null | undefined)[]): void {
+    this.ereignisse = [];
+    this.offen = [];
+    this.modus.vorTakt(this);
+    this.hand.takt = this.takt;
+    for (const s of this.spieler) {
+      let b = befehle[s.nr];
+      if (b === null || b === undefined) {
+        b = this.leer;
+        b.gier = s.gier;
+        b.neigung = s.neigung;
+        b.sichtTakt = this.takt - 1;
+      }
+      if (s.lebt) this.schrittSpieler(s, b);
+    }
+    this.loeseSchuesse();
+    this.modus.nachTakt(this);
+    this.verlauf.zeichneAuf(this.takt, this.spieler);
+    this.takt++;
+  }
+
+  private schrittSpieler(s: Spieler, b: Befehl): void {
+    this.aktuellerBefehl = b;
+    this.hand.feuerGesperrt = !this.modus.darfFeuern(this, s);
+    this.nachbarn.length = 0;
+    for (const n of this.spieler) {
+      if (n !== s && n.lebt && Math.abs(n.x - s.x) < 1.5 && Math.abs(n.z - s.z) < 1.5) this.nachbarn.push({ x: n.x, y: n.y, z: n.z, hoehe: koerperHoehe(n, this.daten) });
+    }
+    rechneSpieler(s, b, this.hand, this.bewegung, !this.modus.darfLaufen(this, s), this.folgen);
+    this.meldeFolgen(s);
+  }
+
+  private meldeFolgen(s: Spieler): void {
+    const f = this.folgen;
+    if (f.schritt || f.leiterSchritt) this.melde({ art: 'schritt', nr: s.nr, x: s.x, y: s.y, z: s.z, material: s.bodenMaterial, leiter: f.leiterSchritt });
+    if (f.sprung) this.melde({ art: 'sprung', nr: s.nr, x: s.x, y: s.y, z: s.z, material: s.bodenMaterial });
+    const b = this.daten.bewegung;
+    if (f.landung > b.landungHoerbarAb) this.melde({ art: 'landung', nr: s.nr, x: s.x, y: s.y, z: s.z, material: s.bodenMaterial, wucht: f.landung });
+    if (f.landung > 0) {
+      const hoehe = (f.landung * f.landung) / (2 * b.schwerkraft);
+      const schaden = Math.floor((hoehe - b.fallSchadenAbHoehe) * b.fallSchadenProMeter);
+      if (schaden > 0) this.verletze(s, null, schaden, 0, 3, -1, s.x, s.y, s.z, false);
+    }
+  }
+
+  /** Alle Schüsse eines Takts nach ihrem genauen Zeitpunkt auflösen: Wer früher feuert, trifft zuerst. */
+  private loeseSchuesse(): void {
+    if (this.offen.length === 0) return;
+    this.offen.sort((a, b) => a.a.anteil - b.a.anteil || a.s.nr - b.s.nr);
+    for (const o of this.offen) {
+      if (!o.s.lebt) continue;
+      if (o.nah) this.loeseSchlag(o);
+      else this.loeseSchuss(o);
+    }
+  }
+
+  /** Erlaubter Rückspul-Zeitpunkt für einen Schuss. */
+  private rueckblick(sicht: number, anteil: number): number {
+    const jetzt = this.takt - 1;
+    const max = (this.daten.treffer.rueckspulenMaxMs / 1000) * TAKT_RATE;
+    let zeit = sicht > 0 ? sicht : jetzt - 1 + anteil;
+    if (zeit > jetzt) zeit = jetzt;
+    if (zeit < jetzt - max) zeit = jetzt - max;
+    return zeit;
+  }
+
+  private loeseSchuss(o: OffenerSchuss): void {
+    this.melde({ art: 'schuss', abgabe: o.a });
+    const zeit = this.rueckblick(o.sicht, o.a.anteil);
+    const ziele: { s: Spieler; gelenke: Float64Array; x: number; y: number; z: number }[] = [];
+    for (const z of this.spieler) {
+      if (z === o.s || !z.lebt || z.team === o.s.team) continue;
+      if (!this.verlauf.hole(z.nr, zeit, haltung)) continue;
+      const g = gelenkPuffer(ziele.length);
+      berechneHaltung(haltung, this.daten, g);
+      ziele.push({ s: z, gelenke: g, x: haltung.x, y: haltung.y + 0.9, z: haltung.z });
+    }
+    for (let i = 0; i < o.w.kugeln; i++) {
+      kugelRichtung(o.a, i, richtung);
+      verfolgeKugel(this.welt, this.daten, o.a.ox, o.a.oy, o.a.oz, richtung.x, richtung.y, richtung.z, o.w.reichweite, o.w.durchschlag, bahn);
+      this.zerbrichGlas();
+      treffer.length = 0;
+      for (const z of ziele) {
+        if (!z.s.lebt) continue;
+        // Schneller Vorabtest gegen eine Kugel um den ganzen Körper.
+        const mx = z.x - o.a.ox;
+        const my = z.y - o.a.oy;
+        const mz = z.z - o.a.oz;
+        const laengs = mx * richtung.x + my * richtung.y + mz * richtung.z;
+        const quer2 = mx * mx + my * my + mz * mz - laengs * laengs;
+        if (quer2 > 1.44 || laengs < -1.2 || laengs - 1.2 > bahn.ende) continue;
+        if (trefferZone(z.gelenke, o.a.ox, o.a.oy, o.a.oz, richtung.x, richtung.y, richtung.z, koerperTreffer) && koerperTreffer.t <= bahn.ende) {
+          treffer.push({ s: z.s, t: koerperTreffer.t, zone: koerperTreffer.zone });
+        }
+      }
+      treffer.sort((a, b) => a.t - b.t || a.s.nr - b.s.nr);
+      let rest = 1;
+      for (const t of treffer) {
+        const kraft = bahn.kraftBei(t.t) * rest;
+        if (kraft <= 0) break;
+        schadenNachRuestung(this.daten, grundSchaden(o.w, t.t) * kraft, t.zone, o.w.ruestung, t.s, schaden);
+        this.verletze(t.s, o.s, schaden.lp, schaden.ruestung, t.zone, o.a.waffe, o.a.ox + richtung.x * t.t, o.a.oy + richtung.y * t.t, o.a.oz + richtung.z * t.t, bahn.anzahl > 0 && bahn.t[0]! < t.t);
+        rest *= 1 - this.daten.treffer.durchKoerperVerlust;
+        if (o.w.durchschlag < 1.5) break;
+      }
+    }
+  }
+
+  private zerbrichGlas(): void {
+    for (let i = 0; i < bahn.anzahl; i++) {
+      if (bahn.koerper[i]! >= 0) continue;
+      const g = this.welt.fest.bloecke[bahn.block[i]!]!.glas;
+      if (g < 0 || this.welt.kaputt[g] !== 0) continue;
+      this.welt.kaputt[g] = 1;
+      const f = this.welt.fest.bloecke[bahn.block[i]!]!.form;
+      this.melde({ art: 'glas', scheibe: g, x: (f.min[0] + f.max[0]) / 2, y: (f.min[1] + f.max[1]) / 2, z: (f.min[2] + f.max[2]) / 2 });
+    }
+  }
+
+  private loeseSchlag(o: OffenerSchuss): void {
+    const zeit = this.rueckblick(o.sicht, o.a.anteil);
+    let bestes: Spieler | null = null;
+    let besteT = Infinity;
+    let besteZone = 1;
+    let ruecken = false;
+    // Ein Fächer aus fünf Strahlen, damit der Schlag nicht auf den Pixel genau sitzen muss.
+    for (const versatz of [0, -0.12, 0.12, -0.24, 0.24]) {
+      blick(o.a.gier + versatz, o.a.neigung, richtung);
+      this.welt.fahreKasten(o.a.ox, o.a.oy, o.a.oz, o.a.ox + richtung.x * o.w.reichweite, o.a.oy + richtung.y * o.w.reichweite, o.a.oz + richtung.z * o.w.reichweite, 0, 0, 0, MASKE_KUGEL, wandTreffer);
+      const weit = wandTreffer.anteil * o.w.reichweite;
+      for (const z of this.spieler) {
+        if (z === o.s || !z.lebt || z.team === o.s.team || !this.verlauf.hole(z.nr, zeit, haltung)) continue;
+        const g = gelenkPuffer(0);
+        berechneHaltung(haltung, this.daten, g);
+        if (trefferZone(g, o.a.ox, o.a.oy, o.a.oz, richtung.x, richtung.y, richtung.z, koerperTreffer) && koerperTreffer.t <= weit && koerperTreffer.t < besteT) {
+          besteT = koerperTreffer.t;
+          bestes = z;
+          besteZone = koerperTreffer.zone;
+          blick(haltung.gier, 0, blickZiel);
+          ruecken = blickZiel.x * richtung.x + blickZiel.z * richtung.z > 0.6;
+        }
+      }
+      if (bestes !== null) break;
+    }
+    blick(o.a.gier, o.a.neigung, richtung);
+    this.melde({ art: 'schlag', nr: o.s.nr, x: o.a.ox + richtung.x, y: o.a.oy + richtung.y, z: o.a.oz + richtung.z, getroffen: bestes === null ? -1 : bestes.nr });
+    if (bestes !== null) {
+      const roh = ruecken ? (o.w.schadenRuecken ?? o.w.schaden) : o.w.schaden;
+      const lp = Math.floor(bestes.ruestung > 0 ? roh * o.w.ruestung : roh);
+      this.verletze(bestes, o.s, lp, 0, besteZone === ZONE_KOPF ? 1 : besteZone, o.a.waffe, o.a.ox + richtung.x * besteT, o.a.oy + richtung.y * besteT, o.a.oz + richtung.z * besteT, false);
+    }
+  }
+
+  /** Zieht Lebenspunkte ab und schaltet bei 0 aus. `waffe` -1 steht für die Umgebung. */
+  verletze(opfer: Spieler, taeter: Spieler | null, lp: number, ruestung: number, zone: number, waffe: number, x: number, y: number, z: number, durchWand: boolean): void {
+    if (!opfer.lebt || lp <= 0) return;
+    const echt = Math.min(opfer.lp, lp);
+    opfer.lp -= echt;
+    opfer.ruestung = Math.max(0, opfer.ruestung - ruestung);
+    if (opfer.ruestung === 0) opfer.helm = false;
+    opfer.langsam = 1;
+    const tot = opfer.lp <= 0;
+    if (taeter !== null && taeter !== opfer) {
+      const st = this.statistik[taeter.nr]!;
+      st.schaden += echt;
+      st.treffer++;
+      if (zone === ZONE_KOPF) st.kopftreffer++;
+      this.schadenVon[opfer.nr * this.plaetze + taeter.nr] = this.schadenVon[opfer.nr * this.plaetze + taeter.nr]! + echt;
+    }
+    this.melde({ art: 'treffer', von: taeter === null ? -1 : taeter.nr, an: opfer.nr, zone, schaden: echt, ruestung, waffe, x, y, z, tot });
+    if (!tot) return;
+    opfer.lebt = false;
+    opfer.zoom = 0;
+    this.statistik[opfer.nr]!.tode++;
+    let helfer = -1;
+    let meist = 40;
+    for (const n of this.spieler) {
+      if (n === taeter || n.team === opfer.team) continue;
+      const s = this.schadenVon[opfer.nr * this.plaetze + n.nr]!;
+      if (s >= meist) {
+        meist = s;
+        helfer = n.nr;
+      }
+    }
+    if (helfer >= 0) this.statistik[helfer]!.hilfen++;
+    if (taeter !== null && taeter !== opfer) this.statistik[taeter.nr]!.aus++;
+    this.melde({ art: 'aus', opfer: opfer.nr, taeter: taeter === null ? -1 : taeter.nr, helfer, waffe, kopf: zone === ZONE_KOPF, durchWand });
+    this.modus.beiAus(this, opfer, taeter);
+  }
+
+  /** Prüfsumme über den gesamten Spielzustand. */
+  pruefsumme(): number {
+    const p = new Pruefsumme();
+    p.zahl(this.takt);
+    p.zahl(this.zufall.a);
+    p.zahl(this.zufall.b);
+    p.zahl(this.zufall.c);
+    p.zahl(this.zufall.d);
+    for (const s of this.spieler) p.spieler(s);
+    for (const st of this.statistik) for (const w of Object.values(st) as number[]) p.zahl(w);
+    for (let i = 0; i < this.welt.kaputt.length; i++) p.zahl(this.welt.kaputt[i]!);
+    this.modus.pruefe(p);
+    return p.ergebnis();
+  }
+}
+
+/**
+ * Ein Takt für einen einzelnen Spieler: umsehen, Waffe bedienen, bewegen. Genau diese Funktion rechnet
+ * auch die Vorhersage im Client, deshalb darf sie nur auf ihre Eingaben zugreifen.
+ */
+export function rechneSpieler(s: Spieler, b: Befehl, hand: HandUmgebung, bewegung: BewegungsUmgebung, gesperrt: boolean, folgen: ReturnType<typeof neueFolgen>): void {
+  s.vorGier = s.gier;
+  s.vorNeigung = s.neigung;
+  s.gier = Math.fround(b.gier);
+  s.neigung = Math.fround(Math.max(-1.5533, Math.min(1.5533, b.neigung)));
+  fuehreHaende(s, b, hand);
+  const tempo = waffenTempo(s, hand.daten);
+  s.vorX = s.x;
+  s.vorY = s.y;
+  s.vorZ = s.z;
+  s.vorAuge = s.y + augenHoehe(s, hand.daten);
+  bewege(s, b.tasten, tempo, gesperrt, bewegung, folgen);
+  festigeSpieler(s);
+}
+
+const haltung = leereHaltung();
+const richtung: Richtung = { x: 0, y: 0, z: 0 };
+const blickZiel: Richtung = { x: 0, y: 0, z: 0 };
+const bahn = new KugelBahn();
+const koerperTreffer: KoerperTreffer = { t: -1, zone: -1 };
+const schaden: SchadensErgebnis = { lp: 0, ruestung: 0 };
+const wandTreffer = neuerTreffer();
+const treffer: { s: Spieler; t: number; zone: number }[] = [];
+const gelenkListe: Float64Array[] = [];
+function gelenkPuffer(i: number): Float64Array {
+  while (gelenkListe.length <= i) gelenkListe.push(new Float64Array(ANZAHL_GELENKE * 3));
+  return gelenkListe[i]!;
+}

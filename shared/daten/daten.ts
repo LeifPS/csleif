@@ -1,0 +1,147 @@
+import bewegungJson from './bewegung.json' with { type: 'json' };
+import materialienJson from './materialien.json' with { type: 'json' };
+import trefferJson from './treffer.json' with { type: 'json' };
+import waffenJson from './waffen.json' with { type: 'json' };
+
+/** Alle Tempi in m/s, Längen in m, Zeiten in s, Beschleunigungen in m/s². */
+export type BewegungsDaten = typeof bewegungJson;
+
+export interface MaterialDaten {
+  id: string;
+  name: string;
+  /** Schadensanteil, der beim Eindringen sofort verloren geht. */
+  grundVerlust: number;
+  /** Weiterer Verlust je Meter Dicke bei Durchschlagskraft 1. */
+  verlustProMeter: number;
+  /** Größte Dicke in Metern, die Durchschlagskraft 1 schafft. */
+  maxDicke: number;
+  /** Klangart der Schritte. */
+  schritt: string;
+  /** Leitet Strom (Lichtbogen springt weiter). */
+  leitet: boolean;
+  /** Art der Einschlagswirkung. */
+  einschlag: string;
+  schrittLaut: number;
+}
+
+export interface TrefferDaten {
+  lebenspunkte: number;
+  ruestungMax: number;
+  zonen: { kopf: number; brust: number; bauch: number; beine: number };
+  ruestungVerschleiss: number;
+  durchKoerperVerlust: number;
+  mindestSchaden: number;
+  rueckspulenMaxMs: number;
+}
+
+export type WaffenKlasse = 'nahkampf' | 'pistole' | 'mp' | 'flinte' | 'gewehr' | 'praezision' | 'mg';
+export type SeitenWahl = 'nullphase' | 'netzwacht' | 'beide';
+
+export interface StreuungsDaten {
+  /** Halber Öffnungswinkel in Grad beim ersten Schuss im Stand. */
+  stand: number;
+  hocke: number;
+  /** Zusätzlich bei vollem Lauftempo. */
+  lauf: number;
+  /** Zusätzlich in der Luft. */
+  sprung: number;
+  /** Zusätzlich direkt nach einer Landung, klingt schnell ab. */
+  landung: number;
+  /** Je Schuss, klingt über `erholung` Sekunden ab und wächst höchstens bis `max`. */
+  proSchuss: number;
+  max: number;
+  erholung: number;
+  /** Zusätzlich, wenn eine Waffe mit Zielfernrohr ohne Zoom abgefeuert wird. */
+  ohneZoom: number;
+}
+
+export interface RueckstossDaten {
+  /** So viel vom Rückstoß bewegt sichtbar die Kamera, der Rest zeigt sich nur in den Einschlägen. */
+  sichtAnteil: number;
+  /** Sekunden nach dem letzten Schuss, bis die Erholung einsetzt. */
+  erholungAb: number;
+  /** Erholung in Musterschritten je Sekunde: fester Teil und Teil im Verhältnis zur aktuellen Stufe. */
+  erholungLinear: number;
+  erholungAnteil: number;
+  /** Je Schuss die Abweichung vom Zielpunkt in Grad: [rechts, hoch]. */
+  muster: number[][];
+}
+
+export type NachladeDaten =
+  | { art: 'magazin'; einsetzen: number; fertig: number }
+  | { art: 'einzeln'; start: number; je: number; ende: number };
+
+export interface WaffenDaten {
+  id: string;
+  name: string;
+  klasse: WaffenKlasse;
+  platz: 'primaer' | 'sekundaer' | 'nahkampf';
+  seite: SeitenWahl;
+  preis: number;
+  abschussGeld: number;
+  schaden: number;
+  schadenRuecken?: number;
+  kugeln: number;
+  /** Schadensanteil gegen geschützte Zonen. */
+  ruestung: number;
+  /** Schadensfaktor je 10 m Entfernung. */
+  abfallPro10m: number;
+  reichweite: number;
+  durchschlag: number;
+  modus: 'dauer' | 'einzeln' | 'salve';
+  schussProMinute: number;
+  salve?: { anzahl: number; pause: number };
+  magazin: number;
+  reserve: number;
+  nachladen: NachladeDaten | null;
+  ziehen: number;
+  /** Anteil am Lauftempo. */
+  tempo: number;
+  tempoZoom?: number;
+  streuung: StreuungsDaten;
+  rueckstoss: RueckstossDaten;
+  /** Zoomstufen: senkrechtes Sichtfeld in Grad (bezogen auf 16:9) und Zeit bis zur vollen Genauigkeit. */
+  zoom: { sichtfeld: number; zeit: number }[];
+  /** Hörweite des Schusses in m. */
+  laut: number;
+  leuchtspur: boolean;
+}
+
+export interface Daten {
+  bewegung: BewegungsDaten;
+  materialien: MaterialDaten[];
+  treffer: TrefferDaten;
+  waffen: WaffenDaten[];
+}
+
+const VORLAGE: Daten = {
+  bewegung: bewegungJson,
+  materialien: materialienJson,
+  treffer: trefferJson,
+  waffen: waffenJson as unknown as WaffenDaten[],
+};
+
+/** Frische, veränderbare Kopie aller Spielwerte. Das Entwickler-Panel verstellt nur seine eigene Kopie. */
+export function neueDaten(): Daten {
+  return JSON.parse(JSON.stringify(VORLAGE)) as Daten;
+}
+
+const waffenNummern = new Map(VORLAGE.waffen.map((w, i) => [w.id, i]));
+const materialNummern = new Map(VORLAGE.materialien.map((m, i) => [m.id, i]));
+
+/** Nummer einer Waffe (Position in waffen.json). */
+export function waffenNr(id: string): number {
+  const nr = waffenNummern.get(id);
+  if (nr === undefined) throw new Error(`Unbekannte Waffe: ${id}`);
+  return nr;
+}
+
+export function materialNr(id: string): number {
+  const nr = materialNummern.get(id);
+  if (nr === undefined) throw new Error(`Unbekanntes Material: ${id}`);
+  return nr;
+}
+
+/** Kennzahl für "keine Waffe". */
+export const KEINE_WAFFE = 255;
+export const ZANGE = waffenNr('zange');
