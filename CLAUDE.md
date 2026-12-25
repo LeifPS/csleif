@@ -10,6 +10,7 @@ npm run dev        # Client mit Vite, Simulation im Web Worker
 npm test           # alle Tests
 npm run typen      # TypeScript für shared, client, server, tests
 npm run build      # Client nach dist/
+npm run karten     # Kartenlicht backen (30 s, mit `-- --schnell` 4 s), nach jeder Änderung an einer Karte
 npm run server     # Worker und Durable Object lokal (wrangler dev)
 ```
 
@@ -38,6 +39,7 @@ npm run server     # Worker und Durable Object lokal (wrangler dev)
 - Nichts aus bestehenden Spielen übernehmen. Modelle, Icons, Töne und Musik entstehen im Code. Fremde Texturen nur CC0 und mit Link in `QUELLEN.md`.
 - Kein Blut. Gegner müssen auch im Dunkeln lesbar sein. Im HUD bleibt oben links frei.
 - Keine Platzhalter, die fertig aussehen. Fehlendes steht in `PLAN.md`.
+- Prüfbilder: `/?ansicht=<karte>` zeigt eine Karte ohne Spiel, `window.ansicht.zeige(x, y, z, gier, neigung)` stellt die Kamera, `&webgl` erzwingt WebGL2.
 - Sichtbare Änderungen mit Playwright starten, Screenshot ansehen, Konsole prüfen.
 - Direkt auf `main` pushen, keine Pull Requests. Commits beginnen mit `Major:`, `Großes Update:`, `Kleines Update:` oder `Patch:` – gemessen daran, wie viel neu für den Spieler ist.
 - Ehrlich berichten, was getestet ist und was nicht.

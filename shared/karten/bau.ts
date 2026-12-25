@@ -1,7 +1,7 @@
 import { GRAD, TAU, cos, sin } from '../mathe/mathe.ts';
 import { konvexAusPunkten, konvexQuader, type Konvex, type Punkt } from '../welt/konvex.ts';
 import { MASKE_ALLES, MASKE_KAPSEL, MASKE_KUGEL, MASKE_NEBEL, MASKE_SICHT, MASKE_SPIELER, type Block } from '../welt/kollision.ts';
-import type { Leiter } from '../sim/bewegung.ts';
+import { LEITER_UEBERSTAND, type Leiter } from '../sim/bewegung.ts';
 import type { BlockBild, Deko, GlasScheibe, KameraPunkt, Karte, KaufZone, Knoten, Lampe, LampenArt, StartPunkt, Stimmung, Vek, Zone } from './karte.ts';
 import { stoffMaterial, type Stoff } from './stoffe.ts';
 
@@ -89,7 +89,7 @@ export class Bau {
   /** Fügt einen fertigen konvexen Körper hinzu und gibt seine Nummer zurück. */
   form(form: Konvex, stoff: Stoff, w: BlockWahl = {}): number {
     const nr = this.bloecke.length;
-    this.bloecke.push({ form, material: stoffMaterial(w.oben ?? stoff), maske: w.maske ?? MASKE_ALLES, glas: -1 });
+    this.bloecke.push({ form, material: stoffMaterial(w.oben ?? stoff), kern: stoffMaterial(stoff), maske: w.maske ?? MASKE_ALLES, glas: -1 });
     this.bilder.push({ oben: w.oben ?? stoff, unten: w.unten ?? stoff, seite: stoff, sichtbar: w.unsichtbar !== true, ton: w.ton ?? 1, rund: w.rund ?? null });
     return nr;
   }
@@ -240,7 +240,7 @@ export class Bau {
     const bx = x + hx + Math.max(0, nx * tief);
     const az = z - hz + Math.min(0, nz * tief);
     const bz = z + hz + Math.max(0, nz * tief);
-    this.leitern.push({ min: [ax, y0, az], max: [bx, y1 + 0.9, bz], nx, nz });
+    this.leitern.push({ min: [ax, y0, az], max: [bx, y1 + LEITER_UEBERSTAND, bz], nx, nz });
     this.dekoListe.push({ typ: 'leiter', pos: [x, y0, z], gier: 0, werte: { breite, hoehe: y1 - y0, nx, nz } });
   }
 

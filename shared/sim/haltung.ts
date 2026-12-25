@@ -136,8 +136,9 @@ export function berechneHaltung(s: HaltungsZustand, daten: Daten, g: Float64Arra
   // Beine: Schrittstellung im Stand, Laufzyklus in Bewegungsrichtung.
   const tempo = Math.sqrt(s.vx * s.vx + s.vz * s.vz);
   const lauf = tempo > 0.2 ? klemme(s.gangStaerke * 1.4, 0, 1) : 0;
-  const mx = tempo > 0.2 ? s.vx / tempo : fx;
-  const mz = tempo > 0.2 ? s.vz / tempo : fz;
+  // Bei kleinem Tempo auch kleine Schritte: So wandern die Füße beim Gegenlenken durch die Mitte, statt umzuspringen.
+  const mx = s.vx / Math.max(tempo, 3.6);
+  const mz = s.vz / Math.max(tempo, 3.6);
   for (let seite = 0; seite < 2; seite++) {
     const vz = seite === 0 ? -1 : 1;
     const hx = bkX + rx * 0.1 * vz;

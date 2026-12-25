@@ -24,6 +24,7 @@ export const REST_SKALA = 2;
 
 /** Raumarten in der Reihenfolge ihrer Kennzahl im Raster. */
 export const RAUM_ARTEN = ['frei', 'gasse', 'raum', 'halle', 'gang'] as const;
+export type RaumArt = (typeof RAUM_ARTEN)[number];
 
 /**
  * Ersetzt jeden Bildwert durch den Fehler einer Vorhersage aus links, oben und links oben.

@@ -1,4 +1,4 @@
-import { type Daten, type WaffenDaten } from '../daten/daten.ts';
+import type { Daten, MaterialDaten, WaffenDaten } from '../daten/daten.ts';
 import { GRAD, TAU, cos, hoch, sin } from '../mathe/mathe.ts';
 import { streu01 } from '../mathe/zufall.ts';
 import { MASKE_KUGEL, StrahlListe } from '../welt/kollision.ts';
@@ -73,34 +73,68 @@ export function verfolgeKugel(
   bahn.anzahl = 0;
   bahn.ende = reichweite;
   welt.sammleStrahl(ox, oy, oz, dx, dy, dz, reichweite, MASKE_KUGEL, liste);
-  let bis = 0;
+  const n = liste.anzahl;
+  /** Bis hierhin ist die Kugel verfolgt. */
+  let t = 0;
   let kraft = 1;
-  for (let i = 0; i < liste.anzahl; i++) {
-    const aus = liste.aus[i]!;
-    if (aus <= bis + 1e-6) continue;
-    const ein = Math.max(liste.ein[i]!, bis);
-    const neueFlaeche = i === 0 || liste.ein[i]! > bis + 1e-4;
-    const b = welt.block(liste.block[i]!, liste.koerper[i]!);
-    const m = daten.materialien[b.material]!;
-    const dicke = aus - ein;
+  /** Block, in dem die Kugel gerade steckt, -1 in der Luft, und wo sie in ihn eindrang. */
+  let drin = -1;
+  let drinAb = 0;
+  for (;;) {
+    // Stecken Blöcke ineinander, zählt der härteste.
+    let i = -1;
+    let naechster = Infinity;
+    for (let k = 0; k < n; k++) {
+      if (liste.aus[k]! <= t + SPALT) continue;
+      if (liste.ein[k]! > t + SPALT) naechster = Math.min(naechster, liste.ein[k]!);
+      else if (i < 0 || haerter(welt, daten, k, i)) i = k;
+    }
+    if (i < 0) {
+      if (drin >= 0) merkeStelle(welt, bahn, EINSCHLAG_AUS, t, drin, kraft);
+      drin = -1;
+      if (naechster === Infinity) return;
+      t = naechster;
+      continue;
+    }
+    const m = stoffVon(welt, daten, i);
+    const neueFlaeche = drin < 0;
+    if (neueFlaeche || stoffVon(welt, daten, drin) !== m) drinAb = t;
+    // Bis zum Ende des Blocks oder bis ein härterer beginnt.
+    let bis = liste.aus[i]!;
+    for (let k = 0; k < n; k++) if (liste.ein[k]! > t + SPALT && liste.ein[k]! < bis && haerter(welt, daten, k, i)) bis = liste.ein[k]!;
     const reserve = durchschlag * kraft;
-    const nx = liste.einN[i * 3]!;
-    const ny = liste.einN[i * 3 + 1]!;
-    const nz = liste.einN[i * 3 + 2]!;
-    const verlust = (neueFlaeche ? m.grundVerlust : 0) + (reserve > 0 ? (dicke * m.verlustProMeter) / reserve : 1);
+    const verlust = (neueFlaeche ? m.grundVerlust : 0) + (reserve > 0 ? ((bis - t) * m.verlustProMeter) / reserve : 1);
     const rest = kraft * (1 - verlust);
-    if (reserve <= 0 || dicke > m.maxDicke * reserve || rest < 0.08) {
-      bahn.merke(EINSCHLAG_ENDE, ein, nx, ny, nz, b.material, liste.block[i]!, liste.koerper[i]!, 0);
-      bahn.ende = ein;
+    if (reserve <= 0 || bis - drinAb > m.maxDicke * reserve || rest < 0.08) {
+      merkeStelle(welt, bahn, EINSCHLAG_ENDE, t, i, 0);
+      bahn.ende = t;
       return;
     }
     kraft = rest;
-    if (neueFlaeche) bahn.merke(EINSCHLAG_EIN, ein, nx, ny, nz, b.material, liste.block[i]!, liste.koerper[i]!, kraft);
-    if (aus < reichweite) {
-      bahn.merke(EINSCHLAG_AUS, aus, liste.ausN[i * 3]!, liste.ausN[i * 3 + 1]!, liste.ausN[i * 3 + 2]!, b.material, liste.block[i]!, liste.koerper[i]!, kraft);
-    }
-    bis = aus;
+    if (neueFlaeche) merkeStelle(welt, bahn, EINSCHLAG_EIN, t, i, kraft);
+    drin = i;
+    t = bis;
+    if (t >= reichweite) return;
   }
+}
+
+/** Näher beieinander liegende Flächen gelten als eine: So entsteht zwischen zwei aneinandergesetzten Blöcken keine Lücke. */
+const SPALT = 1e-4;
+
+function stoffVon(welt: Welt, daten: Daten, i: number): MaterialDaten {
+  const b = welt.block(liste.block[i]!, liste.koerper[i]!);
+  return daten.materialien[b.kern ?? b.material]!;
+}
+
+function haerter(welt: Welt, daten: Daten, a: number, b: number): boolean {
+  return stoffVon(welt, daten, a).verlustProMeter > stoffVon(welt, daten, b).verlustProMeter;
+}
+
+function merkeStelle(welt: Welt, bahn: KugelBahn, art: number, t: number, i: number, kraft: number): void {
+  const n = art === EINSCHLAG_AUS ? liste.ausN : liste.einN;
+  const b = welt.block(liste.block[i]!, liste.koerper[i]!);
+  const ny = n[i * 3 + 1]!;
+  bahn.merke(art, t, n[i * 3]!, ny, n[i * 3 + 2]!, ny > 0.7 ? b.material : (b.kern ?? b.material), liste.block[i]!, liste.koerper[i]!, kraft);
 }
 
 /** Alles, was eine Schussabgabe eindeutig beschreibt. Server und Clients leiten daraus dieselben Kugeln ab. */

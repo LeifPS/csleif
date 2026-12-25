@@ -86,6 +86,7 @@ export const SPIELER_FELDER = [
   ['magazinDrin', 'bool'],
   ['wurfKurz', 'bool'],
   ['naechsterSchuss', 'f32'],
+  ['primSperre', 'f32'],
   ['letzterSchuss', 'f32'],
   ['stufe', 'f32'],
   ['hitze', 'f32'],
@@ -176,6 +177,8 @@ export class Spieler {
   wurfKurz = false;
   /** Frühester Takt (mit Bruchteil) für den nächsten Schuss. */
   naechsterSchuss = 0;
+  /** `naechsterSchuss` der weggesteckten Hauptwaffe. Kurz zur Pistole und zurück verkürzt ihre Pause nicht. */
+  primSperre = 0;
   letzterSchuss = -1000;
   /** Position im Rückstoßmuster (0 = erster Schuss). */
   stufe = 0;

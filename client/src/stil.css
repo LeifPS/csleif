@@ -1,0 +1,1033 @@
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-500.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow-condensed/latin-500.css';
+@import '@fontsource/barlow-condensed/latin-600.css';
+@import '@fontsource/barlow-condensed/latin-700.css';
+
+:root {
+  --nacht: #0b121d;
+  --tief: #16233a;
+  --stahl: #33506f;
+  --beton: #6b737c;
+  --natrium: #ffb45e;
+  --weiss: #dfe9f5;
+  --leise: #9fb1c6;
+  --nullphase: #ff2f92;
+  --netzwacht: #1fe0cf;
+  --warnung: #ff5a36;
+  --graphit: #23272e;
+  --tafel: rgb(13 21 34 / 94%);
+  --linie: rgb(159 177 198 / 22%);
+  --text: 'Barlow', system-ui, sans-serif;
+  --schmal: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+  --kurz: 140ms cubic-bezier(0.2, 0.7, 0.3, 1);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--nacht);
+  color: var(--weiss);
+  font: 400 16px/1.45 var(--text);
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+ul,
+ol {
+  list-style: none;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 2px solid var(--natrium);
+  outline-offset: 3px;
+}
+.nur-vorleser {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* ---------- Leinwand ---------- */
+.leinwand,
+.leinwand canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---------- Knöpfe ---------- */
+.knopf {
+  position: relative;
+  display: grid;
+  gap: 0.1rem;
+  width: 100%;
+  padding: 0.55rem 0 0.95rem;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: 600 1.45rem/1.15 var(--schmal);
+  color: var(--weiss);
+  transition: color var(--kurz), transform var(--kurz);
+}
+.knopf small {
+  font: 400 0.92rem/1.3 var(--text);
+  color: var(--leise);
+}
+.knopf .ader {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 12px;
+  overflow: visible;
+}
+.knopf .ader path {
+  fill: none;
+  stroke: var(--linie);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  transition: stroke var(--kurz);
+}
+.knopf .ader .puls {
+  stroke: var(--natrium);
+  stroke-width: 2.5;
+  stroke-dasharray: 0 200;
+  transition: stroke-dasharray 200ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+.knopf:not(:disabled):hover .puls,
+.knopf:focus-visible .puls {
+  stroke-dasharray: 100 200;
+}
+.knopf:not(:disabled):hover {
+  transform: translateX(4px);
+}
+.knopf.haupt {
+  font-size: 1.9rem;
+  color: var(--natrium);
+}
+.knopf.haupt .ader path:first-child {
+  stroke: rgb(255 180 94 / 45%);
+}
+.knopf:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.knopf.klein {
+  width: auto;
+  display: inline-block;
+  padding: 0.35rem 0.8rem;
+  font: 500 0.95rem/1.3 var(--text);
+  background: var(--tief);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%);
+  transition: background var(--kurz);
+}
+.knopf.klein:hover {
+  background: var(--stahl);
+  transform: none;
+}
+
+/* ---------- Startbild ---------- */
+.start {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  padding: 6vh 8vw;
+  overflow: auto;
+  background: radial-gradient(90vw 70vh at 78% 105%, rgb(255 160 70 / 20%), transparent 70%), radial-gradient(60vw 60vh at 95% 0%, rgb(60 100 160 / 22%), transparent 70%), var(--nacht);
+}
+.start .block {
+  max-width: 25rem;
+  display: grid;
+  gap: 1.1rem;
+}
+.titel {
+  display: flex;
+  align-items: center;
+  font: 700 clamp(3rem, 6.4vw, 5.6rem) / 0.9 var(--schmal);
+  letter-spacing: -0.015em;
+}
+.titel svg {
+  height: 0.98em;
+  margin: 0 0.02em;
+  fill: var(--natrium);
+  filter: drop-shadow(0 0 14px rgb(255 180 94 / 55%));
+}
+.vorspann {
+  color: var(--leise);
+  font-size: 1.15rem;
+  text-wrap: balance;
+}
+.start nav {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 1.4rem;
+}
+.unterwegs .adresse {
+  font: 600 1.3rem var(--schmal);
+  color: var(--natrium);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Laden ---------- */
+.laden {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  gap: 0.9rem;
+  background: var(--nacht);
+}
+.laden p {
+  font: 500 1.35rem var(--schmal);
+  color: var(--leise);
+}
+.laden svg {
+  width: min(26rem, 80vw);
+  overflow: visible;
+}
+.laden path {
+  fill: none;
+  stroke: var(--linie);
+  stroke-width: 2;
+}
+.laden circle {
+  fill: var(--stahl);
+}
+.laden .strom {
+  stroke: var(--natrium);
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px rgb(255 180 94 / 70%));
+  transition: stroke-dasharray 200ms linear;
+}
+
+/* ---------- Anzeige im Spiel ---------- */
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 75%), 0 0 12px rgb(0 0 0 / 35%);
+  --rand: clamp(18px, 2.4vh, 36px);
+  transition: opacity var(--kurz);
+}
+.hud.pause {
+  opacity: 0.35;
+}
+
+.kreuz {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  --weit: 0px;
+  opacity: var(--deck);
+}
+.kreuz i {
+  position: absolute;
+  background: var(--farbe);
+}
+.kreuz.umriss i {
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 70%);
+}
+.kreuz .oben,
+.kreuz .unten {
+  width: var(--dicke);
+  height: var(--laenge);
+  left: calc(var(--dicke) / -2);
+}
+.kreuz .links,
+.kreuz .rechts {
+  height: var(--dicke);
+  width: var(--laenge);
+  top: calc(var(--dicke) / -2);
+}
+.kreuz .oben {
+  bottom: calc(var(--luecke) + var(--dicke) / 2 + var(--weit));
+}
+.kreuz .unten {
+  top: calc(var(--luecke) + var(--dicke) / 2 + var(--weit));
+}
+.kreuz .links {
+  right: calc(var(--luecke) + var(--dicke) / 2 + var(--weit));
+}
+.kreuz .rechts {
+  left: calc(var(--luecke) + var(--dicke) / 2 + var(--weit));
+}
+.kreuz .punkt {
+  width: var(--dicke);
+  height: var(--dicke);
+  left: calc(var(--dicke) / -2);
+  top: calc(var(--dicke) / -2);
+}
+
+.treffer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 40px;
+  height: 40px;
+  margin: -20px;
+  fill: none;
+  stroke: var(--weiss);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 1.5px #000);
+  animation: treffer 200ms ease-out forwards;
+}
+.treffer.kopf {
+  stroke: var(--natrium);
+  stroke-width: 2.8;
+}
+.treffer.aus {
+  stroke: var(--warnung);
+  stroke-width: 2.8;
+  animation-duration: 380ms;
+}
+.treffer circle {
+  stroke-width: 1.6;
+}
+@keyframes treffer {
+  0% {
+    transform: scale(1.28);
+    opacity: 1;
+  }
+  35% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+.richtung {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: min(46vh, 520px);
+  height: min(46vh, 520px);
+  fill: var(--warnung);
+  animation: verblasse 900ms ease-in forwards;
+}
+@keyframes verblasse {
+  0% {
+    opacity: var(--staerke);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.zustand {
+  position: absolute;
+  left: var(--rand);
+  bottom: var(--rand);
+  display: grid;
+  grid-template-columns: auto 13rem;
+  align-items: end;
+  column-gap: 0.7rem;
+}
+.zustand .zeichen {
+  width: 1em;
+  height: 1em;
+  fill: currentcolor;
+}
+.zustand .lp {
+  grid-row: span 2;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  font: 600 3.3rem/0.85 var(--schmal);
+}
+.zustand .lp .zeichen {
+  width: 0.55em;
+  height: 0.55em;
+  color: var(--natrium);
+}
+.zustand .lp b {
+  min-width: 1.45em;
+  font-weight: 600;
+}
+.zustand .ruestung {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  font: 500 1.25rem/1 var(--schmal);
+  color: var(--leise);
+  grid-column: 2;
+  grid-row: 1;
+  padding-left: 0.2rem;
+}
+.zustand .ruestung b {
+  font-weight: 600;
+  color: var(--weiss);
+}
+.zustand .ruestung.leer {
+  opacity: 0.35;
+}
+.zustand .leitung {
+  grid-column: 2;
+  grid-row: 2;
+  width: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 70%));
+}
+.leitung path {
+  fill: none;
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.leitung .grund {
+  stroke: rgb(223 233 245 / 20%);
+}
+.leitung .strom {
+  stroke: var(--natrium);
+  stroke-width: 4;
+  transition: stroke-dasharray 160ms ease-out, stroke var(--kurz);
+}
+.leitung circle {
+  fill: var(--natrium);
+}
+.zustand.knapp .lp,
+.zustand.knapp .lp .zeichen {
+  color: var(--warnung);
+}
+.zustand.knapp .strom,
+.zustand.knapp circle {
+  stroke: var(--warnung);
+  fill: none;
+}
+
+.munition {
+  position: absolute;
+  right: var(--rand);
+  bottom: var(--rand);
+  display: grid;
+  justify-items: end;
+  gap: 0.25rem;
+}
+.munition .waffenname {
+  font: 500 1.2rem/1 var(--schmal);
+  color: var(--leise);
+}
+.munition .zahl {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  font-family: var(--schmal);
+}
+.munition .zahl b {
+  font-size: 3.3rem;
+  font-weight: 600;
+  line-height: 0.85;
+}
+.munition .zahl span {
+  font-size: 1.5rem;
+  font-weight: 500;
+  color: var(--leise);
+  min-width: 1.5em;
+}
+.munition .patronen {
+  display: flex;
+  gap: 3px;
+  height: 11px;
+  justify-content: flex-end;
+}
+.patronen i {
+  width: 4px;
+  background: rgb(223 233 245 / 20%);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 60%);
+  transform: skewX(-12deg);
+}
+.patronen i.da {
+  background: var(--natrium);
+}
+.patronen .balken {
+  width: 170px;
+  background: linear-gradient(90deg, rgb(223 233 245 / 20%) calc(100% - 100% * var(--voll)), var(--natrium) 0);
+}
+.munition.knapp .zahl b {
+  color: var(--warnung);
+}
+.munition.knapp .patronen i.da {
+  background: var(--warnung);
+}
+.munition.laedt .zahl {
+  opacity: 0.5;
+}
+
+.plaetze {
+  position: absolute;
+  right: var(--rand);
+  bottom: calc(var(--rand) + 7.4rem);
+  display: grid;
+  gap: 0.2rem;
+  justify-items: end;
+  font: 500 1.05rem/1.2 var(--schmal);
+  color: rgb(159 177 198 / 75%);
+}
+.plaetze span {
+  display: inline-block;
+  margin-right: 0.45rem;
+  color: rgb(159 177 198 / 60%);
+}
+.plaetze .aktiv {
+  color: var(--weiss);
+}
+.plaetze .aktiv span {
+  color: var(--natrium);
+}
+
+.abschuesse {
+  position: absolute;
+  right: var(--rand);
+  top: var(--rand);
+  display: grid;
+  gap: 0.3rem;
+  justify-items: end;
+}
+.abschuesse li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.22rem 0.7rem;
+  background: rgb(11 18 29 / 72%);
+  clip-path: polygon(8px 0, 100% 0, 100% 100%, 0 100%, 0 8px);
+  font: 500 1.05rem/1.3 var(--schmal);
+  animation: herein 160ms ease-out;
+}
+.abschuesse li.ich {
+  background: rgb(38 47 62 / 90%);
+  box-shadow: inset 0 -2px var(--natrium);
+}
+.abschuesse b {
+  font-weight: 600;
+}
+.abschuesse .mit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  color: var(--leise);
+}
+.abschuesse svg {
+  width: 1em;
+  height: 1em;
+  fill: var(--natrium);
+}
+.team1 {
+  color: #ff7ab9;
+}
+.team2 {
+  color: var(--netzwacht);
+}
+@keyframes herein {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+}
+
+.fernrohr {
+  position: absolute;
+  inset: 0;
+  --mass: 94vh;
+  background: radial-gradient(circle at center, transparent calc(var(--mass) * 0.462), #03060a calc(var(--mass) * 0.472));
+  opacity: 0.9;
+}
+.fernrohr svg {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--mass);
+  height: var(--mass);
+  transform: translate(-50%, -50%) scale(1.02);
+  transition: transform 120ms ease-out;
+  fill: none;
+}
+.fernrohr.bereit svg {
+  transform: translate(-50%, -50%);
+}
+.fernrohr .fassung {
+  stroke: #1b222c;
+  stroke-width: 14;
+}
+.fernrohr .faden,
+.fernrohr .marken {
+  stroke: #05080c;
+  stroke-width: 1.3;
+}
+.fernrohr .balken {
+  stroke: #05080c;
+  stroke-width: 7;
+}
+.fernrohr .mitte {
+  fill: var(--warnung);
+}
+
+.leistung {
+  position: absolute;
+  right: var(--rand);
+  top: 32vh;
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.05rem 0.8rem;
+  padding: 0.6rem 0.8rem;
+  background: rgb(11 18 29 / 78%);
+  font-size: 0.85rem;
+}
+.leistung dt {
+  color: var(--leise);
+}
+.leistung dd {
+  text-align: right;
+}
+
+/* ---------- Pause ---------- */
+.pause:not(.hud) {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-items: center;
+  padding-left: 8vw;
+  background: linear-gradient(90deg, rgb(7 11 18 / 88%), rgb(7 11 18 / 30%) 60%, transparent);
+  animation: auf 140ms ease-out;
+}
+@keyframes auf {
+  from {
+    opacity: 0;
+  }
+}
+.pause .tafel {
+  display: grid;
+  gap: 0.35rem;
+  width: min(27rem, 84vw);
+  max-height: 96vh;
+  overflow: auto;
+  padding: 1rem 0.4rem;
+}
+.tafel h2,
+.einstellungen h2,
+.werkstatt h2 {
+  font: 700 2.1rem/1 var(--schmal);
+}
+.hinweis {
+  color: var(--natrium);
+}
+.tasten {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem 1.4rem;
+  margin-top: 1rem;
+  font-size: 0.92rem;
+}
+.tasten div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6rem;
+  align-items: baseline;
+}
+.tasten dt {
+  color: var(--leise);
+}
+.tasten dd {
+  display: flex;
+  gap: 0.2rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+kbd {
+  padding: 0 0.4rem;
+  background: var(--tief);
+  box-shadow: inset 0 -2px var(--stahl);
+  font: 500 0.88rem/1.5 var(--text);
+  white-space: nowrap;
+}
+.waffenwahl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin: 0.4rem 0 0.7rem;
+}
+.waffenwahl button,
+.wahl .felder button,
+nav button[aria-pressed] {
+  padding: 0.28rem 0.7rem;
+  border: 0;
+  background: var(--tief);
+  font: 500 1.02rem/1.35 var(--schmal);
+  color: var(--weiss);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+  transition: background var(--kurz), color var(--kurz);
+}
+.waffenwahl button:hover,
+.wahl .felder button:hover,
+nav button[aria-pressed]:hover {
+  background: var(--stahl);
+}
+.waffenwahl [aria-pressed='true'],
+.wahl [aria-pressed='true'],
+nav button[aria-pressed='true'] {
+  background: var(--natrium);
+  color: #1a1206;
+}
+
+/* ---------- Regler und Schalter ---------- */
+.regler,
+.schalter,
+.wahl {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(8rem, 1.1fr) 5.2rem;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 2.2rem;
+}
+.regler .name em,
+.schalter .name em,
+.wahl .name em {
+  display: block;
+  font-style: normal;
+  font-size: 0.85rem;
+  line-height: 1.25;
+  color: var(--leise);
+}
+.regler output {
+  text-align: right;
+  font: 500 1.05rem var(--schmal);
+}
+.regler input {
+  appearance: none;
+  width: 100%;
+  height: 22px;
+  background: linear-gradient(var(--natrium), var(--natrium)) 0 50% / calc(7px + (100% - 14px) * var(--anteil)) 3px no-repeat, linear-gradient(var(--linie), var(--linie)) 0 50% / 100% 3px no-repeat;
+  cursor: pointer;
+}
+.regler input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--nacht);
+  border: 3px solid var(--natrium);
+  transition: transform var(--kurz);
+}
+.regler input::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--nacht);
+  border: 3px solid var(--natrium);
+}
+.regler input:hover::-webkit-slider-thumb {
+  transform: scale(1.2);
+}
+.schalter {
+  grid-template-columns: 1fr auto;
+  cursor: pointer;
+}
+.schalter input {
+  position: absolute;
+  opacity: 0;
+}
+.schalter svg {
+  width: 56px;
+  height: 24px;
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  overflow: visible;
+}
+.schalter .draht {
+  stroke: var(--beton);
+}
+.schalter circle {
+  fill: var(--beton);
+}
+.schalter .hebel {
+  stroke: var(--leise);
+  transform-origin: 16px 12px;
+  transform: rotate(-32deg);
+  transition: transform var(--kurz), stroke var(--kurz);
+}
+.schalter input:checked + svg .hebel {
+  transform: none;
+  stroke: var(--natrium);
+}
+.schalter input:checked + svg .draht {
+  stroke: var(--natrium);
+}
+.schalter input:checked + svg circle {
+  fill: var(--natrium);
+}
+.schalter input:focus-visible + svg {
+  outline: 2px solid var(--natrium);
+  outline-offset: 4px;
+}
+.wahl {
+  grid-template-columns: minmax(9rem, 1fr) auto;
+}
+.wahl .felder {
+  display: flex;
+  gap: 0.3rem;
+}
+
+/* ---------- Einstellungen ---------- */
+.einstellungen {
+  width: min(46rem, 94vw);
+  height: min(44rem, 92vh);
+  padding: 0;
+  border: 0;
+  color: var(--weiss);
+  background: #0d1522;
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%);
+}
+.einstellungen[open] {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  animation: auf 150ms ease-out;
+}
+.einstellungen::backdrop {
+  background: rgb(5 8 13 / 65%);
+}
+.einstellungen header {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.4rem 1.6rem 1rem;
+}
+.einstellungen nav,
+.werkstatt nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.einstellungen .inhalt {
+  overflow: auto;
+  padding: 0.4rem 1.6rem 1.4rem;
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+}
+.einstellungen footer {
+  padding: 0.5rem 1.6rem 1.1rem;
+  max-width: 17rem;
+}
+.einstellungen h3,
+.werkstatt h3 {
+  margin: 0.8rem 0 0.2rem;
+  font: 600 1.25rem var(--schmal);
+  color: var(--natrium);
+}
+.belegung {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem 2rem;
+}
+.belegung div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.belegung button {
+  min-width: 8.5rem;
+  padding: 0.25rem 0.6rem;
+  border: 0;
+  background: var(--tief);
+  font-size: 0.95rem;
+  transition: background var(--kurz);
+}
+.belegung button:hover {
+  background: var(--stahl);
+}
+.belegung .wartet {
+  background: var(--natrium);
+  color: #1a1206;
+}
+.erklaerung {
+  margin: 0.5rem 0;
+  font-size: 0.92rem;
+  color: var(--leise);
+}
+.kreuzprobe {
+  position: relative;
+  height: 8.5rem;
+  margin-bottom: 0.4rem;
+  background: linear-gradient(90deg, #0b1420 0 25%, #454c55 25% 50%, #a56a2c 50% 75%, #c9d3de 75%);
+}
+.farbwahl {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  margin: 0.3rem 0;
+}
+.farbwahl button {
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 50%;
+}
+.farbwahl [aria-pressed='true'] {
+  box-shadow: 0 0 0 3px #0d1522, 0 0 0 5px var(--weiss);
+}
+.farbwahl input {
+  width: 2.6rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+.code label {
+  display: grid;
+  gap: 0.2rem;
+}
+.code input {
+  width: 13rem;
+  padding: 0.35rem 0.6rem;
+  border: 0;
+  background: var(--tief);
+}
+.code p {
+  flex-basis: 100%;
+  min-height: 1.4em;
+  font-size: 0.92rem;
+  color: var(--natrium);
+}
+
+/* ---------- Werkstatt ---------- */
+.werkstatt {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(27rem, 44vw);
+  display: grid;
+  grid-template-rows: auto auto 1fr auto;
+  background: var(--tafel);
+  font-size: 0.95rem;
+  animation: auf 140ms ease-out;
+}
+.werkstatt header {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.1rem 1.2rem 0.7rem;
+}
+.werkstatt h2 {
+  font-size: 1.7rem;
+}
+.werkstatt .inhalt {
+  overflow: auto;
+  padding: 0.3rem 1.2rem 1rem;
+}
+.werkstatt .regler {
+  grid-template-columns: 8.6rem 1fr 4.6rem;
+  gap: 0.6rem;
+  min-height: 1.85rem;
+}
+.werkstatt footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  padding: 0.7rem 1.2rem 1rem;
+}
+.messwerte {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem 0.8rem;
+  padding: 0.6rem 1.2rem;
+  background: rgb(22 35 58 / 70%);
+}
+.messwerte dt {
+  font-size: 0.8rem;
+  color: var(--leise);
+}
+.messwerte dd {
+  font: 600 1.15rem/1.2 var(--schmal);
+}
+.messwerte .breit {
+  grid-column: 1 / -1;
+}
+.muster {
+  width: 100%;
+  max-height: 19rem;
+  touch-action: none;
+  background: rgb(6 10 16 / 60%);
+}
+.muster .achse {
+  fill: none;
+  stroke: var(--linie);
+  stroke-width: 0.5;
+}
+.muster polyline {
+  fill: none;
+  stroke: var(--stahl);
+  stroke-width: 0.8;
+}
+.muster circle {
+  fill: var(--natrium);
+  cursor: grab;
+}
+.muster .erster {
+  fill: var(--weiss);
+  cursor: default;
+}
+
+@media (max-width: 620px) {
+  .tasten,
+  .belegung {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not(.bewegt) *,
+  :root:not(.bewegt) *::before {
+    animation-duration: 1ms;
+    transition-duration: 1ms;
+  }
+  :root:not(.bewegt) .treffer {
+    animation-duration: 200ms;
+  }
+  :root:not(.bewegt) .richtung {
+    animation-duration: 900ms;
+  }
+}

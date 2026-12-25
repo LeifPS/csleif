@@ -11,7 +11,7 @@ import { KARTEN, kartenSumme, ladeKarte, type KartenId } from '../shared/karten/
 import { GEWICHT_SKALA, REST_SKALA, glaetteBild, type FlaechenArt, type KartenKopf } from '../shared/karten/paket.ts';
 import { ALLE_STOFFE } from '../shared/karten/stoffe.ts';
 import { packe } from '../shared/paket.ts';
-import { FELD_WERTE, type Felder, type Raster, type RasterFelder } from './licht/backen.ts';
+import { type Felder, type Raster, type RasterFelder } from './licht/backen.ts';
 import type { Arbeit, FadenDaten } from './licht/faden.ts';
 import { Szene } from './licht/szene.ts';
 
@@ -105,17 +105,30 @@ async function backe(id: KartenId): Promise<void> {
     return Math.min(255, Math.round(Math.sqrt(Math.max(0, w) / skala) * 255));
   };
   szene.plaetze.forEach((p) => {
-    for (let y = -1; y <= p.h; y++) {
-      for (let x = -1; x <= p.w; x++) {
-        // Der Rand wiederholt den nächsten Pixel.
-        const qx = Math.max(0, Math.min(p.w - 1, x));
-        const qy = Math.max(0, Math.min(p.h - 1, y));
-        const von = ((p.y + qy) * szene.breite + p.x + qx) * FELD_WERTE;
-        const nach = ((p.y + y) * szene.breite + p.x + x) * 4;
+    for (let y = 0; y < p.h; y++) {
+      for (let x = 0; x < p.w; x++) {
+        const o = ((p.y + y) * szene.breite + p.x + x) * 4;
         for (let c = 0; c < 4; c++) {
-          bild1[nach + c] = stauche(gewichte[von + c]!, GEWICHT_SKALA);
-          bild2[nach + c] = stauche(c < 3 ? rest[von + c]! + indirekt[von + c]! : direkt[von + 3]! + indirekt[von + 3]!, REST_SKALA);
+          bild1[o + c] = stauche(gewichte[o + c]!, GEWICHT_SKALA);
+          bild2[o + c] = stauche(c < 3 ? rest[o + c]! + indirekt[o + c]! : direkt[o + 3]! + indirekt[o + 3]!, REST_SKALA);
         }
+      }
+    }
+    // Der Rand setzt den Verlauf gerade fort. Weiches Filtern trifft so an der Kante genau den Kantenwert.
+    for (const b of [bild1, bild2]) {
+      const setze = (x: number, y: number, dx: number, dy: number): void => {
+        const o = ((p.y + y) * szene.breite + p.x + x) * 4;
+        const a = o - (dy * szene.breite + dx) * 4;
+        const v = a - (dy * szene.breite + dx) * 4;
+        for (let c = 0; c < 4; c++) b[o + c] = Math.max(0, Math.min(255, 2 * b[a + c]! - b[v + c]!));
+      };
+      for (let y = 0; y < p.h; y++) {
+        setze(-1, y, -1, 0);
+        setze(p.w, y, 1, 0);
+      }
+      for (let x = -1; x <= p.w; x++) {
+        setze(x, -1, 0, -1);
+        setze(x, p.h, 0, 1);
       }
     }
   });

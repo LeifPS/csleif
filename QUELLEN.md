@@ -8,6 +8,7 @@ Alles, was nicht in diesem Repo entstanden ist.
 |---|---|---|
 | [three.js](https://github.com/mrdoob/three.js) | Darstellung (WebGPU, WebGL2) | MIT |
 | [Preact](https://github.com/preactjs/preact) mit [Signals](https://github.com/preactjs/signals) | Oberfläche | MIT |
+| [Barlow und Barlow Condensed](https://github.com/jpt/barlow) über Fontsource | Schrift | SIL Open Font License 1.1 |
 
 Zum Entwickeln: Vite, Vitest, TypeScript, Wrangler. Sie landen nicht im Spiel.
 
@@ -18,4 +19,4 @@ Die Winkelfunktionen in `shared/mathe/mathe.ts` benutzen die Polynomkoeffiziente
 
 ## Texturen
 
-Bisher keine fremden Texturen.
+Keine fremden Texturen. Alle Oberflächen werden im Code gemalt (`client/src/bild/stoffe/`).

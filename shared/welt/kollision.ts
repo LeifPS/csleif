@@ -13,8 +13,10 @@ export const KONTAKT_EPS = 1 / 512;
 
 export interface Block {
   form: Konvex;
-  /** Index in die Materialtabelle. */
+  /** Index in die Materialtabelle. Bestimmt Schritte und Einschläge auf der Oberseite. */
   material: number;
+  /** Woraus der Block innen besteht, falls das von der Oberseite abweicht: Das zählt für Durchschüsse. */
+  kern?: number;
   /** Kombination aus MASKE_*. */
   maske: number;
   /** Nummer der Glasscheibe oder -1. Zerbrochene Scheiben halten nichts mehr auf. */

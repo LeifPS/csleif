@@ -77,14 +77,25 @@ export class Zufall {
 
 /** Zustandslose Mischung dreier Zahlen zu einer gut verteilten 32-Bit-Zahl. */
 export function streuwert(a: number, b: number, c = 0): number {
-  let h = 0x811c9dc5 ^ (a | 0);
-  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
-  h ^= b | 0;
-  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  h ^= c | 0;
-  h = Math.imul(h ^ (h >>> 16), 0x27d4eb2f);
-  h ^= h >>> 15;
+  let h = 0x811c9dc5;
+  h = mische(h, a);
+  h = mische(h, b);
+  h = mische(h, c);
+  // Schlussmischung: Erst danach hängt jedes Bit des Ergebnisses von jedem Bit der Eingaben ab.
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
   return h >>> 0;
+}
+
+function mische(h: number, wert: number): number {
+  let k = Math.imul(wert | 0, 0xcc9e2d51);
+  k = Math.imul((k << 15) | (k >>> 17), 0x1b873593);
+  h ^= k;
+  h = (h << 13) | (h >>> 19);
+  return (Math.imul(h, 5) + 0xe6546b64) | 0;
 }
 
 /** Wie streuwert, aber als Kommazahl in [0, 1). */

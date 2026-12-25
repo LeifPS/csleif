@@ -144,7 +144,6 @@ describe('Raum und Klient', () => {
 
   it('wer bei 80 ms Ping auf ein laufendes Ziel hält, trifft das gesehene Bild', () => {
     const netz = new Testnetz({ abstand: 2 });
-    const treffer: number[] = [];
     const ziel = 5;
     const zustand = { x: 0, y: 0, z: 0, vx: 0, vz: 0, gier: 0, neigung: 0, duck: 0, amBoden: true, gangPhase: 0, gangStaerke: 0, waffe: 0, hand: 0, handAnteil: 0, leiter: false, zoom: false, ueberlader: false };
     let gier = 0;
@@ -175,7 +174,7 @@ describe('Raum und Klient', () => {
           }
         },
       },
-      { ereignis: (e) => e.art === 'treffer' && treffer.push(e.an) },
+      {},
       { je: 30 },
     );
     netz.laufe(3000);

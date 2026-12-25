@@ -29,3 +29,23 @@ Je Punkt eine Entscheidung und ein Satz, warum.
 17. **Offline und online läuft derselbe `Raum`.** Er kennt nur Nachrichten und läuft im Web Worker, im Durable Object und in den Tests.
 18. **Der Client gibt an, für welchen Takt eine Eingabe gedacht ist, und regelt seinen Vorlauf nach.** So reicht ein kleiner Puffer, und verspätete Klicks gehen nicht verloren.
 19. **Zustände werden als Unterschied zum zuletzt gesendeten Zustand übertragen.** WebSockets liefern in Reihenfolge, deshalb braucht es keine Bestätigungen.
+20. **Andere Spieler stehen mit 20 Byte vollständig in jedem Schnappschuss, der Stand von Modus und Welt nur bei Änderung.** Das hält die Nachrichten klein und einfach.
+21. **Eigener Knall, Mündungsfeuer und Einschlag erscheinen im Moment des Klicks.** Der Takt kommt bis zu 17 ms später, und das würde man spüren.
+22. **Offene Räume benutzen die Hibernation-API, die Uhr läuft nur während eines Spiels.** Sonst wäre das Tageskontingent im Free-Plan schnell verbraucht.
+23. **Im Block zählt für Durchschüsse der Kern, für Schritte die Oberseite.** Eine Betondecke mit Gitterrost klingt nach Gitter, hält aber Kugeln auf.
+
+## Darstellung
+
+24. **Das Licht jeder Karte ist vorberechnet, und zwar je Lampe.** So kann jede Lampe flackern, ausfallen und hochfahren, ohne dass im Spiel Schatten gerechnet werden.
+25. **Die fertigen Kartenpakete liegen im Repo.** Das Backen dauert eine halbe Minute, und ein Test meldet, wenn Karte und Paket nicht mehr zusammenpassen.
+26. **Oberflächen werden beim Laden in Web Workern gemalt.** Das spart Downloads, bleibt überall scharf und braucht keine fremden Texturen.
+27. **Modelle entstehen in Node und kommen als fertiges Paket ins Spiel.** Verdeckung und Kanten lassen sich so gründlich vorberechnen.
+28. **Kurze Blitze und Mündungsfeuer sind zwei zusätzliche Lichter ohne Schatten.** Mehr sieht man nicht, und es kostet fast nichts.
+
+## Oberfläche und Eingabe
+
+29. **Schrift: Barlow und Barlow Condensed.** Sie erinnert an Straßenschilder und bleibt in kleinen Größen gut lesbar.
+30. **Empfindlichkeit zählt in 0,022° je Zählschritt der Maus.** Das ist in vielen Shootern üblich, man kann seinen gewohnten Wert übernehmen.
+31. **Das Sichtfeld gilt waagerecht bei 16:9, breitere Bildschirme sehen seitlich mehr.** Ziele sind damit überall gleich groß.
+32. **Mausbewegungen werden einzeln aus den gebündelten Ereignissen gezählt.** Manche Browser melden sonst nur die letzte von vielen Messungen.
+33. **Ansagen sind kurze Tonfolgen mit Text, keine Sprache.** Eine künstliche Stimme aus dem Browser klänge auf jedem Rechner anders.

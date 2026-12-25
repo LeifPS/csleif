@@ -28,6 +28,8 @@ export interface HandUmgebung {
 
 /** Klicks, die höchstens so viele Takte zu früh kommen, lösen aus, sobald die Waffe bereit ist. */
 const KLICK_PUFFER = 7;
+/** Sekunden vom Abbruch des Patronenladens bis zum Schuss. */
+const LADE_ABBRUCH = 0.2;
 
 function magazin(s: Spieler): number {
   return s.platz === PLATZ_PRIMAER ? s.primMag : s.sekMag;
@@ -54,6 +56,7 @@ export function gibWaffe(s: Spieler, nr: number, daten: Daten): void {
     s.prim = nr;
     s.primMag = w.magazin;
     s.primRes = w.reserve;
+    s.primSperre = 0;
   } else if (w.platz === 'sekundaer') {
     s.sek = nr;
     s.sekMag = w.magazin;
@@ -70,6 +73,8 @@ export function platzBelegt(s: Spieler, platz: number): boolean {
 /** Wechselt die Waffe. Laufendes Nachladen bricht ab. */
 export function wechsle(s: Spieler, platz: number, u: Pick<HandUmgebung, 'daten' | 'takt' | 'handGeraeusch'>): void {
   if (platz === s.platz || !platzBelegt(s, platz)) return;
+  if (s.platz === PLATZ_PRIMAER) s.primSperre = s.naechsterSchuss;
+  s.naechsterSchuss = platz === PLATZ_PRIMAER ? s.primSperre : 0;
   s.vorPlatz = s.platz;
   s.platz = platz;
   zieheWaffe(s, u);
@@ -260,7 +265,9 @@ function feuere(s: Spieler, w: WaffenDaten, b: Befehl, gehalten: boolean, u: Han
   // Eine angefangene Patronen-Nachladung lässt sich durch Feuern abbrechen.
   if (s.hand === HAND_PATRONEN && b.klick && magazin(s) > 0) {
     s.hand = HAND_BEREIT;
-    s.naechsterSchuss = Math.max(s.naechsterSchuss, klickZeit + 0.2 * TAKT_RATE);
+    s.naechsterSchuss = Math.max(s.naechsterSchuss, klickZeit + LADE_ABBRUCH * TAKT_RATE);
+    // Derselbe Klick soll auch schießen, sobald die Hand wieder am Griff ist.
+    s.abzugWunsch = Math.ceil(LADE_ABBRUCH * TAKT_RATE) + 2;
   }
 
   let will = false;

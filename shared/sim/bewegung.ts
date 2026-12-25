@@ -9,6 +9,9 @@ export const TAKT_RATE = 60;
 export const TAKT = 1 / TAKT_RATE;
 
 /** Kletterbereich an einer Wand. (nx, nz) zeigt von der Wand zum Kletternden. */
+/** So weit reicht der Kletterraum über die obere Kante hinaus. */
+export const LEITER_UEBERSTAND = 0.9;
+
 export interface Leiter {
   min: [number, number, number];
   max: [number, number, number];
@@ -133,18 +136,16 @@ export function bewege(s: Spieler, tasten: number, tempoMax: number, gesperrt: b
 
     if (s.amBoden) {
       reibe(s, b.reibung, b.bremsSchwelle);
+      const vorher = Math.sqrt(s.vx * s.vx + s.vz * s.vz);
       beschleunige(s, wx, wz, tempo, b.beschleunigung);
+      // Schräg gegen eine Wand schluckt sie jeden Takt den Anteil in Wunschrichtung. Ohne Grenze würde man daran entlang immer schneller.
+      begrenze(s, Math.max(vorher, tempo));
       weicheNachbarnAus(s, u, b.abdrueckenTempo);
       laufe(s, u);
     } else {
       const vorher = Math.sqrt(s.vx * s.vx + s.vz * s.vz);
       beschleunige(s, wx, wz, Math.min(tempo, b.luftWunschTempo), b.luftBeschleunigung);
-      const nachher = Math.sqrt(s.vx * s.vx + s.vz * s.vz);
-      const grenze = Math.max(vorher, b.luftHoechstTempo);
-      if (nachher > grenze) {
-        s.vx *= grenze / nachher;
-        s.vz *= grenze / nachher;
-      }
+      begrenze(s, Math.max(vorher, (b.luftHoechstTempo * tempoMax) / b.tempoLaufen));
       weicheNachbarnAus(s, u, b.abdrueckenTempo);
       s.vy = Math.max(-b.hoechstFallTempo, s.vy - 0.5 * b.schwerkraft * TAKT);
       aufprall = -s.vy;
@@ -207,6 +208,13 @@ function beschleunige(s: Spieler, wx: number, wz: number, tempo: number, beschle
   const a = Math.min(beschleunigung * TAKT, fehlt);
   s.vx += wx * a;
   s.vz += wz * a;
+}
+
+function begrenze(s: Spieler, hoechstens: number): void {
+  const tempo = Math.sqrt(s.vx * s.vx + s.vz * s.vz);
+  if (tempo <= hoechstens) return;
+  s.vx *= hoechstens / tempo;
+  s.vz *= hoechstens / tempo;
 }
 
 /** Spieler sind füreinander weich: Man schiebt sich aus dem Weg, statt aneinander hängen zu bleiben. */
@@ -478,7 +486,10 @@ function klettere(s: Spieler, u: BewegungsUmgebung, nr: number, vor: number, sei
   const rechtsX = cos(s.gier);
   const rechtsZ = -sin(s.gier);
   const quer = seit * (rechtsX * tx + rechtsZ * tz >= 0 ? 1 : -1);
-  const zuWand = hoch > 0 ? 1.8 : 0.4;
+  // Bis die Füße oben sind, hält die Leiter selbst: Auch frei stehende, ohne Wand dahinter, tragen.
+  const abstand = l.nx !== 0 ? (l.nx > 0 ? s.x - l.min[0] : l.max[0] - s.x) : l.nz > 0 ? s.z - l.min[2] : l.max[2] - s.z;
+  const frei = s.y >= l.max[1] - LEITER_UEBERSTAND - 0.02 ? Infinity : (abstand - kasten.halb - 0.005) / TAKT;
+  const zuWand = Math.min(hoch > 0 ? 1.8 : 0.4, frei);
   s.vx = tx * quer * tempo * 0.6 - l.nx * zuWand;
   s.vz = tz * quer * tempo * 0.6 - l.nz * zuWand;
   s.vy = hoch * tempo;

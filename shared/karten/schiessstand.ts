@@ -64,10 +64,15 @@ export function baueSchiessstand(): Karte {
 
   // Licht: Natriumstrahler über den Bahnen, Röhren an der Linie
   for (let z = -52; z <= -4; z += 9.6) {
-    b.lampe('haengelampe', 0, H - 0.9, z, { farbe: '#ffb45e', staerke: 34, reichweite: 16, kegel: [50, 80], kreis: 1 });
-    b.lampe('haengelampe', -14.5, H - 0.9, z, { farbe: '#ffb45e', staerke: 26, reichweite: 15, kegel: [50, 80], kreis: 2 });
-    b.lampe('haengelampe', 16.5, H - 0.9, z, { farbe: '#ffb45e', staerke: 26, reichweite: 15, kegel: [50, 80], kreis: 3 });
+    b.lampe('haengelampe', 0, H - 0.9, z, { farbe: '#ffb45e', staerke: 34, reichweite: 16, kegel: [58, 88], kreis: 1 });
+    b.lampe('haengelampe', -14.5, H - 0.9, z, { farbe: '#ffb45e', staerke: 26, reichweite: 15, kegel: [58, 88], kreis: 2 });
+    b.lampe('haengelampe', 16.5, H - 0.9, z, { farbe: '#ffb45e', staerke: 26, reichweite: 15, kegel: [58, 88], kreis: 3 });
   }
+  // Helles Licht flach auf die Rückstoßwand und die hinterste Wand, damit man jeden Einschlag sieht
+  for (const x of [-17, -12]) b.lampe('strahler', x, H - 0.7, -5.4, { farbe: '#ffe2b8', staerke: 60, reichweite: 14, richtung: [0, -0.62, -0.78], kegel: [38, 62], kreis: 5 });
+  for (const x of [-4, 4]) b.lampe('strahler', x, H - 0.7, -51.5, { farbe: '#ffe2b8', staerke: 50, reichweite: 16, richtung: [0, -0.5, -0.86], kegel: [40, 66], kreis: 5 });
+  // Schwache Röhren über den Unterzügen hellen die Decke auf
+  for (const z of [-17.7, -37]) for (const x of [-7.4, 7.6]) b.lampe('roehre', x, H - 0.62, z, { farbe: '#bfe4ff', staerke: 9, reichweite: 13, laenge: 3, achse: [0, 0, 1], kreis: 4 });
   for (const x of [-14, 0, 14]) b.lampe('roehre', x, H - 0.75, 3.5, { farbe: '#bfe4ff', staerke: 20, reichweite: 13, laenge: 4, achse: [1, 0, 0], kreis: 4 });
 
   b.start(TEAM_NETZWACHT, 0, 0, 2.2, 0);

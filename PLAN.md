@@ -13,11 +13,12 @@ Entscheidungen mit Begründung in [`ENTSCHEIDUNGEN.md`](ENTSCHEIDUNGEN.md).
 - [x] Eigene deterministische Mathematik und Zufallsgenerator mit Seed
 - [x] Kollision: konvexe Blöcke im BVH, Kasten- und Strahltests
 - [x] Bewegung mit Stufen, Rampen, Leitern, Ducken, Springen
-- [ ] Simulationsklasse mit Lag-Ausgleich, Treffer- und Schadensauflösung, Prüfsumme
-- [ ] Binärprotokoll und `Raum`: Client und Simulation sprechen nur über Nachrichten
-- [ ] Client: Web Worker, Vorhersage, Interpolation, Eingabe, Testszene
+- [x] Simulationsklasse mit Lag-Ausgleich, Treffer- und Schadensauflösung, Prüfsumme
+- [x] Binärprotokoll und `Raum`: Client und Simulation sprechen nur über Nachrichten
+- [x] Client: Web Worker, Vorhersage, Interpolation, Eingabe, Testszene
+- [x] Kartenlicht je Lampe vorberechnet (`npm run karten`), Oberflächen beim Laden gemalt
 - [ ] Server: Cloudflare Worker und Durable Object
-- [ ] Tests: Determinismus, Protokoll, Haltung, Ballistik, Handhabung
+- [x] Tests: Determinismus, Protokoll, Haltung, Ballistik, Handhabung
 - [ ] Deploy per Push auf `main`, Testszene live
 
 ## Etappe 1 – Spielgefühl
@@ -29,7 +30,7 @@ Entscheidungen mit Begründung in [`ENTSCHEIDUNGEN.md`](ENTSCHEIDUNGEN.md).
 - [ ] Trefferfeedback: Töne für Kopf, Körper, Ausschalten; Funken; Einschläge; dezenter Kamerastoß
 - [ ] Schießstand: bewegliche Ziele, Rückstoßwand, Durchschlagproben, Parcours
 - [ ] Entwickler-Panel: Bewegung, Rückstoß, Streuung live verstellen und exportieren
-- [ ] Tests: Stoppzeiten, Rückstoßmuster, Schadenstabelle
+- [x] Tests: Stoppzeiten, Rückstoßmuster, Schadenstabelle
 
 ## Etappe 2 – Rundenablauf
 

@@ -56,8 +56,6 @@ export interface KlientFolgen {
   eigenerSchlag?(w: WaffenDaten, a: SchussAbgabe): void;
   eigenesHandGeraeusch?(art: number): void;
   eigeneBewegung?(art: 'schritt' | 'leiter' | 'sprung' | 'landung', staerke: number, s: Spieler): void;
-  /** Ereignis aus dem Raum. `takt` ist der angezeigte Takt, zu dem es passieren soll. */
-  ereignis?(e: Ereignis, takt: number): void;
   willkommen?(w: Willkommen): void;
   mitspieler?(liste: Mitspieler[]): void;
   abgelehnt?(grund: string): void;

@@ -43,6 +43,8 @@ export class Schiessstand implements Modus {
   readonly id = 'schiessstand' as const;
   private readonly ziele: { s: Spieler; wieder: number; richtung: number }[] = [];
   private geruestet = true;
+  /** Takt, in dem ein gestürzter Mensch wieder aufsteht, je Platz. 0: steht. */
+  private readonly menschWieder: number[] = [];
 
   beginne(sim: Simulation): void {
     for (let i = 0; i < ZIELE.length; i++) {
@@ -119,6 +121,13 @@ export class Schiessstand implements Modus {
       const z = this.ziele[i]!;
       if (!z.s.lebt && sim.takt >= z.wieder) this.stelleZiel(sim, i);
     }
+    for (const s of sim.spieler) {
+      if (s.istBot || s.lebt || (this.menschWieder[s.nr] ?? 0) === 0 || sim.takt < this.menschWieder[s.nr]!) continue;
+      this.menschWieder[s.nr] = 0;
+      const start = sim.karte.starts[s.nr % sim.karte.starts.length]!;
+      sim.stelleAuf(s, start.pos[0], start.pos[1], start.pos[2], start.gier);
+      zieheWaffe(s, { daten: sim.daten, takt: sim.takt, handGeraeusch: () => {} });
+    }
     // Der Schießstand hat unbegrenzt Reservemunition.
     for (const s of sim.spieler) if (!s.istBot && s.lebt) this.fuelleAuf(sim, s);
   }
@@ -128,7 +137,10 @@ export class Schiessstand implements Modus {
   beiAus(sim: Simulation, opfer: Spieler): void {
     const z = this.ziele.find((x) => x.s === opfer);
     if (z !== undefined) z.wieder = sim.takt + AUFSTEHEN;
-    else opfer.lebt = false;
+    else {
+      opfer.lebt = false;
+      this.menschWieder[opfer.nr] = sim.takt + AUFSTEHEN;
+    }
   }
 
   schreibeStand(_sim: Simulation, w: Schreiber): void {
@@ -141,6 +153,7 @@ export class Schiessstand implements Modus {
       p.zahl(z.wieder);
       p.zahl(z.richtung);
     }
+    for (const w of this.menschWieder) p.zahl(w ?? 0);
   }
 }
 

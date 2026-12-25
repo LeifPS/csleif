@@ -64,7 +64,10 @@ export function rauschen(n: number, gx: number, gy: number, saat: number): Feld 
   return normiere(aus);
 }
 
-/** Mehrere Lagen Rauschen, jede doppelt so fein und um `abfall` schwächer. */
+/**
+ * Mehrere Lagen Rauschen, jede doppelt so fein und um `abfall` schwächer. Die gröbsten Schwankungen fehlen:
+ * Ein Fleck, so groß wie die halbe Kachel, stünde sonst alle paar Meter wieder an derselben Stelle.
+ */
 export function wolken(n: number, gx: number, gy: number, lagen: number, saat: number, abfall = 0.5): Feld {
   const aus = rauschen(n, gx, gy, saat);
   let staerke = 1;
@@ -75,6 +78,8 @@ export function wolken(n: number, gx: number, gy: number, lagen: number, saat: n
     const f = rauschen(n, gx * 2 ** k, gy * 2 ** k, saat + k * 7919);
     for (let i = 0; i < aus.length; i++) aus[i]! += f[i]! * staerke;
   }
+  const grob = glaette(aus, n, n / 8);
+  for (let i = 0; i < aus.length; i++) aus[i]! -= grob[i]!;
   return normiere(aus);
 }
 
@@ -114,4 +119,43 @@ export function glaette(feld: Feld, n: number, radius: number): Feld {
     quelle = aus;
   }
   return aus;
+}
+
+/** Gleichmäßig gestufte Werte von -1 bis 1 in zufälliger Reihenfolge: Abwechslung ohne einzelne Ausreißer. */
+export function gemischt(zahl: number, zufall: Zufall): number[] {
+  return zufall.mische(Array.from({ length: zahl }, (_, i) => (zahl > 1 ? (i / (zahl - 1)) * 2 - 1 : 0)));
+}
+
+/**
+ * Wie `gemischt`, aber für ein umlaufendes Raster, in dem sich Nachbarn eher ausgleichen. Nester gleich heller Felder
+ * würden bei jeder Wiederholung der Kachel auffallen.
+ */
+export function verteilt(spalten: number, reihen: number, zufall: Zufall): number[] {
+  const werte = gemischt(spalten * reihen, zufall);
+  const mitUmfeld = (i: number): number => {
+    const x = i % spalten;
+    const y = Math.floor(i / spalten);
+    let summe = 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (dx === 0 && dy === 0) continue;
+        summe += werte[((y + dy + reihen) % reihen) * spalten + ((x + dx + spalten) % spalten)]! * (dx !== 0 && dy !== 0 ? 0.6 : 1);
+      }
+    }
+    return werte[i]! * summe;
+  };
+  const tausche = (a: number, b: number): void => {
+    const t = werte[a]!;
+    werte[a] = werte[b]!;
+    werte[b] = t;
+  };
+  // Wenige Durchgänge genügen. Mit zu vielen entsteht ein Schachbrett, das genauso auffällt.
+  for (let k = 0; k < werte.length * 3; k++) {
+    const a = zufall.ganz(werte.length);
+    const b = zufall.ganz(werte.length);
+    const vorher = mitUmfeld(a) + mitUmfeld(b);
+    tausche(a, b);
+    if (mitUmfeld(a) + mitUmfeld(b) > vorher) tausche(a, b);
+  }
+  return werte;
 }
