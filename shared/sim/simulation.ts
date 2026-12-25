@@ -1,30 +1,39 @@
 import { neueDaten, type Daten, type WaffenDaten } from '../daten/daten.ts';
+import { PI, atan2 } from '../mathe/mathe.ts';
 import { Zufall } from '../mathe/zufall.ts';
 import { MASKE_KUGEL, neuerTreffer } from '../welt/kollision.ts';
 import { Welt } from '../welt/welt.ts';
 import type { Karte } from '../karten/karte.ts';
 import { KugelBahn, grundSchaden, kugelRichtung, schadenNachRuestung, verfolgeKugel, type Richtung, type SchadensErgebnis, type SchussAbgabe } from './ballistik.ts';
 import { leererBefehl, type Befehl } from './befehl.ts';
-import { TAKT_RATE, bewege, neueFolgen, type BewegungsUmgebung, type Nachbar } from './bewegung.ts';
+import { TAKT_RATE, bewege, neueFolgen, type BewegungsFolgen, type BewegungsUmgebung, type Nachbar } from './bewegung.ts';
 import type { Ereignis } from './ereignisse.ts';
 import { ANZAHL_GELENKE, ZONE_KOPF, berechneHaltung, trefferZone, type KoerperTreffer } from './haltung.ts';
 import { blick, fuehreHaende, type HandUmgebung } from './handhabung.ts';
 import { Pruefsumme } from './pruefsumme.ts';
 import { Spieler, augenHoehe, festigeSpieler, koerperHoehe, waffenTempo } from './spieler.ts';
 import { Verlauf, leereHaltung } from './verlauf.ts';
+import type { Schreiber } from '../netz/puffer.ts';
 
 /** Spielregeln eines Modus. Die Simulation selbst kennt nur Körper, Waffen und Treffer. */
 export interface Modus {
-  readonly id: string;
+  readonly id: ModusId;
   beginne(sim: Simulation): void;
+  /** Ein Mensch kommt dazu. Der Modus gibt ihm Seite, Ausrüstung und Platz auf der Karte. */
+  tritBei(sim: Simulation, s: Spieler): void;
+  /** Bewusste Aktion eines Menschen wie Kaufen oder Waffenwahl. Unerlaubtes wird still verworfen. */
+  aktion(sim: Simulation, s: Spieler, art: number, a: number, b: number): void;
+  /** Eingabe für Figuren, die der Modus selbst führt (Übungsziele). */
+  steuere?(sim: Simulation, s: Spieler, b: Befehl): boolean;
   vorTakt(sim: Simulation): void;
   nachTakt(sim: Simulation): void;
   beiAus(sim: Simulation, opfer: Spieler, taeter: Spieler | null): void;
-  /** Darf dieser Spieler sich bewegen bzw. feuern? */
-  darfLaufen(sim: Simulation, s: Spieler): boolean;
-  darfFeuern(sim: Simulation, s: Spieler): boolean;
+  /** Schreibt den Spielstand aus Sicht eines Spielers. Wird nur übertragen, wenn er sich geändert hat. */
+  schreibeStand(sim: Simulation, w: Schreiber, betrachter: Spieler): void;
   pruefe(p: Pruefsumme): void;
 }
+
+export type ModusId = 'schiessstand';
 
 export interface Statistik {
   aus: number;
@@ -95,7 +104,6 @@ export class Simulation {
       daten: this.daten,
       takt: 0,
       seed: this.seed,
-      feuerGesperrt: false,
       schuss: (s, w, a) => {
         this.statistik[s.nr]!.schuesse++;
         this.offen.push({ s, w, a, sicht: this.aktuellerBefehl.sichtTakt, nah: false });
@@ -150,7 +158,7 @@ export class Simulation {
     s.sprungErmuedung = 0;
     s.gangStaerke = 0;
     for (let i = 0; i < this.plaetze; i++) this.schadenVon[s.nr * this.plaetze + i] = 0;
-    this.melde({ art: 'auftritt', nr: s.nr });
+    this.melde({ art: 'auftritt', nr: s.nr, gier: s.gier });
   }
 
   /**
@@ -166,9 +174,10 @@ export class Simulation {
       let b = befehle[s.nr];
       if (b === null || b === undefined) {
         b = this.leer;
+        b.tasten = 0;
         b.gier = s.gier;
         b.neigung = s.neigung;
-        b.sichtTakt = this.takt - 1;
+        this.modus.steuere?.(this, s, b);
       }
       if (s.lebt) this.schrittSpieler(s, b);
     }
@@ -180,12 +189,11 @@ export class Simulation {
 
   private schrittSpieler(s: Spieler, b: Befehl): void {
     this.aktuellerBefehl = b;
-    this.hand.feuerGesperrt = !this.modus.darfFeuern(this, s);
     this.nachbarn.length = 0;
     for (const n of this.spieler) {
       if (n !== s && n.lebt && Math.abs(n.x - s.x) < 1.5 && Math.abs(n.z - s.z) < 1.5) this.nachbarn.push({ x: n.x, y: n.y, z: n.z, hoehe: koerperHoehe(n, this.daten) });
     }
-    rechneSpieler(s, b, this.hand, this.bewegung, !this.modus.darfLaufen(this, s), this.folgen);
+    rechneSpieler(s, b, this.hand, this.bewegung, this.folgen);
     this.meldeFolgen(s);
   }
 
@@ -217,7 +225,7 @@ export class Simulation {
   private rueckblick(sicht: number, anteil: number): number {
     const jetzt = this.takt - 1;
     const max = (this.daten.treffer.rueckspulenMaxMs / 1000) * TAKT_RATE;
-    let zeit = sicht > 0 ? sicht : jetzt - 1 + anteil;
+    let zeit = (sicht > 0 ? sicht : jetzt - 1) + anteil;
     if (zeit > jetzt) zeit = jetzt;
     if (zeit < jetzt - max) zeit = jetzt - max;
     return zeit;
@@ -343,7 +351,9 @@ export class Simulation {
     }
     if (helfer >= 0) this.statistik[helfer]!.hilfen++;
     if (taeter !== null && taeter !== opfer) this.statistik[taeter.nr]!.aus++;
-    this.melde({ art: 'aus', opfer: opfer.nr, taeter: taeter === null ? -1 : taeter.nr, helfer, waffe, kopf: zone === ZONE_KOPF, durchWand });
+    // Stoßrichtung als Gier: weg vom Täter, sonst nach hinten.
+    const stoss = taeter !== null && taeter !== opfer ? atan2(-(opfer.x - taeter.x), -(opfer.z - taeter.z)) : opfer.gier + PI;
+    this.melde({ art: 'aus', opfer: opfer.nr, taeter: taeter === null ? -1 : taeter.nr, helfer, waffe, kopf: zone === ZONE_KOPF, durchWand, x: opfer.x, y: opfer.y, z: opfer.z, gier: opfer.gier, stoss });
     this.modus.beiAus(this, opfer, taeter);
   }
 
@@ -367,7 +377,7 @@ export class Simulation {
  * Ein Takt für einen einzelnen Spieler: umsehen, Waffe bedienen, bewegen. Genau diese Funktion rechnet
  * auch die Vorhersage im Client, deshalb darf sie nur auf ihre Eingaben zugreifen.
  */
-export function rechneSpieler(s: Spieler, b: Befehl, hand: HandUmgebung, bewegung: BewegungsUmgebung, gesperrt: boolean, folgen: ReturnType<typeof neueFolgen>): void {
+export function rechneSpieler(s: Spieler, b: Befehl, hand: HandUmgebung, bewegung: BewegungsUmgebung, folgen: BewegungsFolgen): void {
   s.vorGier = s.gier;
   s.vorNeigung = s.neigung;
   s.gier = Math.fround(b.gier);
@@ -378,7 +388,7 @@ export function rechneSpieler(s: Spieler, b: Befehl, hand: HandUmgebung, bewegun
   s.vorY = s.y;
   s.vorZ = s.z;
   s.vorAuge = s.y + augenHoehe(s, hand.daten);
-  bewege(s, b.tasten, tempo, gesperrt, bewegung, folgen);
+  bewege(s, b.tasten, tempo, hand.takt < s.laufenAb, bewegung, folgen);
   festigeSpieler(s);
 }
 

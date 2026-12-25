@@ -17,10 +17,12 @@ export type Ereignis =
       z: number;
       tot: boolean;
     }
-  | { art: 'aus'; opfer: number; taeter: number; helfer: number; waffe: number; kopf: boolean; durchWand: boolean }
+  /** Ort, Blick und Stoßrichtung gehen an alle, damit die Figur auch für später Dazukommende richtig liegt. */
+  | { art: 'aus'; opfer: number; taeter: number; helfer: number; waffe: number; kopf: boolean; durchWand: boolean; x: number; y: number; z: number; gier: number; stoss: number }
   | { art: 'schritt'; nr: number; x: number; y: number; z: number; material: number; leiter: boolean }
   | { art: 'sprung'; nr: number; x: number; y: number; z: number; material: number }
   | { art: 'landung'; nr: number; x: number; y: number; z: number; material: number; wucht: number }
   | { art: 'hand'; nr: number; x: number; y: number; z: number; was: number; waffe: number }
   | { art: 'glas'; scheibe: number; x: number; y: number; z: number }
-  | { art: 'auftritt'; nr: number };
+  /** Jemand steht neu auf der Karte und blickt in Richtung `gier`. */
+  | { art: 'auftritt'; nr: number; gier: number };

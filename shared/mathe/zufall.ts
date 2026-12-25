@@ -46,6 +46,11 @@ export class Zufall {
     return Math.floor(this.f() * n);
   }
 
+  /** Ganzzahl von `min` bis einschließlich `max`. */
+  ganzBis(min: number, max: number): number {
+    return min + this.ganz(max - min + 1);
+  }
+
   wahr(wahrscheinlichkeit: number): boolean {
     return this.f() < wahrscheinlichkeit;
   }

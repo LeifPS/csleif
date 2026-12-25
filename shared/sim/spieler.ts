@@ -20,7 +20,7 @@ export const HAND_ENTLADEN = 7;
 
 export const ANZAHL_KAPSELARTEN = 5;
 
-type FeldArt = 'f32' | 'u8' | 'i8' | 'u16' | 'bool';
+export type FeldArt = 'f32' | 'u8' | 'i8' | 'u16' | 'bool';
 
 /**
  * Alle Felder, die den Zustand eines Spielers ausmachen. Diese Tabelle steuert Kopieren, Prüfsumme und
@@ -34,6 +34,8 @@ export const SPIELER_FELDER = [
   ['helm', 'bool'],
   ['entladezange', 'bool'],
   ['geld', 'u16'],
+  ['laufenAb', 'f32'],
+  ['feuernAb', 'f32'],
   ['x', 'f32'],
   ['y', 'f32'],
   ['z', 'f32'],
@@ -111,6 +113,9 @@ export class Spieler {
   helm = false;
   entladezange = false;
   geld = 0;
+  /** Takt, ab dem die Füße bzw. die Waffe frei sind. So weiß auch die Vorhersage genau, wann die Kaufphase endet. */
+  laufenAb = 0;
+  feuernAb = 0;
 
   /** Fußpunkt (Mitte der Standfläche). */
   x = 0;

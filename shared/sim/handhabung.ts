@@ -21,7 +21,6 @@ export interface HandUmgebung {
   takt: number;
   /** Seed der Partie für die Streuung. */
   seed: number;
-  feuerGesperrt: boolean;
   schuss(s: Spieler, w: WaffenDaten, abgabe: SchussAbgabe): void;
   nahkampf(s: Spieler, w: WaffenDaten, abgabe: SchussAbgabe): void;
   handGeraeusch(s: Spieler, art: number): void;
@@ -248,7 +247,7 @@ export function fuehreHaende(s: Spieler, b: Befehl, u: HandUmgebung): void {
   s.zweitTaste = zweit;
 
   erhole(s, w, u.takt);
-  if (!u.feuerGesperrt) feuere(s, w, b, feuer, u);
+  if (u.takt >= s.feuernAb) feuere(s, w, b, feuer, u);
   s.feuerTaste = feuer;
 }
 

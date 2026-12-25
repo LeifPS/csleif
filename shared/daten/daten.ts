@@ -126,6 +126,44 @@ export function neueDaten(): Daten {
   return JSON.parse(JSON.stringify(VORLAGE)) as Daten;
 }
 
+/**
+ * Übernimmt verstellte Werte in eine laufende Kopie. Aufbau und Typen bleiben, wie sie sind:
+ * Unbekannte Schlüssel, falsche Typen und unsinnige Zahlen werden übergangen.
+ */
+export function uebernimmDaten(ziel: Daten, quelle: unknown): void {
+  uebernimm(ziel as unknown as Baum, quelle);
+}
+
+type Baum = Record<string, unknown>;
+
+function uebernimm(ziel: Baum | unknown[], quelle: unknown): void {
+  if (typeof quelle !== 'object' || quelle === null) return;
+  if (Array.isArray(ziel)) {
+    if (!Array.isArray(quelle)) return;
+    // Zahlenreihen (Rückstoßmuster) dürfen ihre Länge ändern, Listen von Dingen nicht.
+    const zahlen = ziel.length > 0 && ziel.every((x) => Array.isArray(x) && x.every((y) => typeof y === 'number'));
+    if (zahlen) {
+      const neu = quelle.filter((x): x is number[] => Array.isArray(x) && x.length === 2 && x.every((y) => typeof y === 'number' && Number.isFinite(y)));
+      if (neu.length > 0) ziel.splice(0, ziel.length, ...neu.map((x) => [...x]));
+      return;
+    }
+    for (let i = 0; i < Math.min(ziel.length, quelle.length); i++) uebernimmWert(ziel as unknown as Baum, String(i), quelle[i]);
+    return;
+  }
+  for (const k of Object.keys(ziel)) if (Object.hasOwn(quelle, k)) uebernimmWert(ziel, k, (quelle as Baum)[k]);
+}
+
+function uebernimmWert(ziel: Baum, k: string, neu: unknown): void {
+  const alt = ziel[k];
+  if (typeof alt === 'number') {
+    if (typeof neu === 'number' && Number.isFinite(neu)) ziel[k] = neu;
+  } else if (typeof alt === 'boolean') {
+    if (typeof neu === 'boolean') ziel[k] = neu;
+  } else if (typeof alt === 'object' && alt !== null) {
+    uebernimm(alt as Baum, neu);
+  }
+}
+
 const waffenNummern = new Map(VORLAGE.waffen.map((w, i) => [w.id, i]));
 const materialNummern = new Map(VORLAGE.materialien.map((m, i) => [m.id, i]));
 

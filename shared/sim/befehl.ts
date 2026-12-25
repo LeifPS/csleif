@@ -27,7 +27,7 @@ export const PLATZ_UEBERLADER = 4;
  * deshalb können Client und Server denselben Verlauf berechnen.
  */
 export interface Befehl {
-  /** Laufende Nummer (Takt aus Sicht des Clients). */
+  /** Servertakt, zu dem der Befehl ausgeführt werden soll. */
   nr: number;
   tasten: number;
   /** Blickrichtung am Ende des Takts im Bogenmaß. Gier 0 blickt nach -Z, positive Neigung nach oben. */
@@ -42,7 +42,7 @@ export interface Befehl {
   klickAnteil: number;
   klickGier: number;
   klickNeigung: number;
-  /** Takt (mit Bruchteil), zu dem der Client die anderen Spieler angezeigt hat. Grundlage des Lag-Ausgleichs. */
+  /** Takt (mit Bruchteil), den der Client zu Beginn dieses Befehls von den anderen Spielern gezeigt hat. Grundlage des Lag-Ausgleichs. */
   sichtTakt: number;
 }
 
