@@ -2,23 +2,6 @@ import { Zufall } from '../../../../shared/mathe/zufall.ts';
 
 export type Feld = Float32Array<ArrayBuffer>;
 
-/** Gewichte kubischer B-Splines: Jedes der n Pixel mischt vier von g umlaufenden Gitterpunkten. */
-function spline(n: number, g: number): { ab: Int32Array; w: Float32Array } {
-  const ab = new Int32Array(n);
-  const w = new Float32Array(n * 4);
-  for (let i = 0; i < n; i++) {
-    const p = ((i + 0.5) * g) / n;
-    const z = Math.floor(p);
-    const t = p - z;
-    ab[i] = z % g;
-    w[i * 4] = ((1 - t) * (1 - t) * (1 - t)) / 6;
-    w[i * 4 + 1] = (3 * t * t * t - 6 * t * t + 4) / 6;
-    w[i * 4 + 2] = (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6;
-    w[i * 4 + 3] = (t * t * t) / 6;
-  }
-  return { ab, w };
-}
-
 /** Verschiebt und streckt ein Feld auf Mittel 0 und Streuung 0,5. Fast alle Werte liegen dann zwischen -1 und 1. */
 function normiere(f: Feld): Feld {
   let summe = 0;
@@ -34,34 +17,84 @@ function normiere(f: Feld): Feld {
   return f;
 }
 
-/** Kachelbares Rauschen aus gx mal gy Zufallswerten, weich verbunden. Ungleiche Zahlen ergeben gestreckte Formen. */
-export function rauschen(n: number, gx: number, gy: number, saat: number): Feld {
+/** gx mal gy Zufallswerte, rechts um drei Spalten verlängert, damit das Verbinden ohne Umlauf auskommt. */
+function gitter(gx: number, gy: number, saat: number, flach: boolean): Float32Array {
   const zufall = new Zufall(saat);
   const breit = gx + 3;
-  const gitter = new Float32Array(breit * gy);
-  for (let j = 0; j < gy; j++) {
-    for (let i = 0; i < gx; i++) gitter[j * breit + i] = zufall.f();
-    for (let i = gx; i < breit; i++) gitter[j * breit + i] = gitter[j * breit + (i % gx)]!;
-  }
-  const sx = spline(n, gx);
-  const sy = spline(n, gy);
-  const zeile = new Float32Array(breit);
-  const aus = new Float32Array(n * n);
-  let o = 0;
-  for (let y = 0; y < n; y++) {
-    zeile.fill(0);
-    for (let k = 0; k < 4; k++) {
-      const w = sy.w[y * 4 + k]!;
-      const ab = ((sy.ab[y]! + k) % gy) * breit;
-      for (let i = 0; i < breit; i++) zeile[i]! += gitter[ab + i]! * w;
+  const g = new Float32Array(breit * gy);
+  for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) g[j * breit + i] = zufall.f();
+  // In sehr feinen Gittern steckt kaum etwas Grobes.
+  if (flach && gx * gy < 5000) {
+    const quer = new Float32Array(breit * gy);
+    const kx = glocke(gx);
+    const ky = glocke(gy);
+    for (let j = 0; j < gy; j++) {
+      for (let i = 0; i < gx; i++) {
+        let summe = 0;
+        for (let k = 0; k < gx; k++) summe += g[j * breit + ((i + k) % gx)]! * kx[k]!;
+        quer[j * breit + i] = summe;
+      }
     }
-    for (let x = 0; x < n; x++) {
-      const a = sx.ab[x]!;
-      const q = x * 4;
-      aus[o++] = zeile[a]! * sx.w[q]! + zeile[a + 1]! * sx.w[q + 1]! + zeile[a + 2]! * sx.w[q + 2]! + zeile[a + 3]! * sx.w[q + 3]!;
+    for (let i = 0; i < gx; i++) {
+      for (let j = 0; j < gy; j++) {
+        let summe = 0;
+        for (let k = 0; k < gy; k++) summe += quer[((j + k) % gy) * breit + i]! * ky[k]!;
+        g[j * breit + i]! -= summe;
+      }
+    }
+  }
+  for (let j = 0; j < gy; j++) for (let i = gx; i < breit; i++) g[j * breit + i] = g[j * breit + (i % gx)]!;
+  return g;
+}
+
+/** Umlaufende Glockenkurve über g Gitterpunkte, ein Zehntel der Kachel breit. */
+function glocke(g: number): number[] {
+  const w = Array.from({ length: g }, (_, k) => Math.exp(-((Math.min(k, g - k) / g / 0.1) ** 2) / 2));
+  const summe = w.reduce((x, y) => x + y, 0);
+  return w.map((x) => x / summe);
+}
+
+/** Verbindet ein Gitter mit kubischen B-Splines zu einem Feld: Je Zelle entsteht ein Polynom, das sich billig auswertet. */
+function verbinde(n: number, gx: number, gy: number, g: Float32Array): Feld {
+  const breit = gx + 3;
+  const zeile = new Float64Array(breit);
+  const ab = Array.from({ length: gx + 1 }, (_, k) => Math.ceil((k * n) / gx - 0.5));
+  const aus = new Float32Array(n * n);
+  for (let y = 0; y < n; y++) {
+    const p = ((y + 0.5) * gy) / n;
+    const z = Math.floor(p);
+    const t = p - z;
+    const w0 = ((1 - t) * (1 - t) * (1 - t)) / 6;
+    const w1 = (3 * t * t * t - 6 * t * t + 4) / 6;
+    const w2 = (-3 * t * t * t + 3 * t * t + 3 * t + 1) / 6;
+    const w3 = (t * t * t) / 6;
+    const z0 = z * breit;
+    const z1 = ((z + 1) % gy) * breit;
+    const z2 = ((z + 2) % gy) * breit;
+    const z3 = ((z + 3) % gy) * breit;
+    for (let i = 0; i < breit; i++) zeile[i] = g[z0 + i]! * w0 + g[z1 + i]! * w1 + g[z2 + i]! * w2 + g[z3 + i]! * w3;
+    const o = y * n;
+    for (let k = 0; k < gx; k++) {
+      const a = zeile[k]!;
+      const b = zeile[k + 1]!;
+      const c = zeile[k + 2]!;
+      const c0 = (a + 4 * b + c) / 6;
+      const c1 = (c - a) / 2;
+      const c2 = (a - 2 * b + c) / 2;
+      const c3 = (zeile[k + 3]! - a + 3 * (b - c)) / 6;
+      const bis = ab[k + 1]!;
+      for (let x = ab[k]!; x < bis; x++) {
+        const s = ((x + 0.5) * gx) / n - k;
+        aus[o + x] = ((c3 * s + c2) * s + c1) * s + c0;
+      }
     }
   }
   return normiere(aus);
+}
+
+/** Kachelbares Rauschen aus gx mal gy Zufallswerten, weich verbunden. Ungleiche Zahlen ergeben gestreckte Formen. */
+export function rauschen(n: number, gx: number, gy: number, saat: number): Feld {
+  return verbinde(n, gx, gy, gitter(gx, gy, saat, false));
 }
 
 /**
@@ -69,18 +102,17 @@ export function rauschen(n: number, gx: number, gy: number, saat: number): Feld 
  * Ein Fleck, so groß wie die halbe Kachel, stünde sonst alle paar Meter wieder an derselben Stelle.
  */
 export function wolken(n: number, gx: number, gy: number, lagen: number, saat: number, abfall = 0.5): Feld {
-  const aus = rauschen(n, gx, gy, saat);
+  const aus = verbinde(n, gx, gy, gitter(gx, gy, saat, true));
   let staerke = 1;
   for (let k = 1; k < lagen; k++) {
+    const m = 2 ** k;
     // Feiner als drei Pixel wäre nur noch Flimmern.
-    if (Math.max(gx, gy) * 2 ** k > n / 3) break;
+    if (Math.max(gx, gy) * m > n / 3) break;
     staerke *= abfall;
-    const f = rauschen(n, gx * 2 ** k, gy * 2 ** k, saat + k * 7919);
+    const f = verbinde(n, gx * m, gy * m, gitter(gx * m, gy * m, saat + k * 7919, true));
     for (let i = 0; i < aus.length; i++) aus[i]! += f[i]! * staerke;
   }
-  const grob = glaette(aus, n, n / 8);
-  for (let i = 0; i < aus.length; i++) aus[i]! -= grob[i]!;
-  return normiere(aus);
+  return staerke < 1 ? normiere(aus) : aus;
 }
 
 /** Weichzeichner aus zwei umlaufenden Kastenmitteln. `radius` in Pixeln. */

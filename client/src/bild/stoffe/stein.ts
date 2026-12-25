@@ -247,7 +247,7 @@ export function asphalt(l: Leinwand): void {
   nutzeAb(l, { radius: 0.012, mass: 0.0016, dunkel: 0.18, matt: 0.04, schatten: 0.25 });
 }
 
-/** Gipskarton, matt gestrichen: 1,25 m breite Platten, verspachtelte Stöße, eine Reihe Schrauben in der Plattenmitte. */
+/** Gipskarton, matt gestrichen: liegende Platten von 2,5 mal 1,25 m im Verband, verspachtelte Stöße und Schrauben. */
 export function gips(l: Leinwand): void {
   const { n, px, h, ton, rau } = l;
   const z = new Zufall(l.saat);
@@ -255,10 +255,12 @@ export function gips(l: Leinwand): void {
   const rolle = wolken(n, 64, 56, 2, l.saat + 2);
   const wellig = wolken(n, 14, 14, 2, l.saat + 3);
   for (let y = 0; y < n; y++) {
-    const dv = linienAbstand((y + 0.5) * px, l.meter);
+    const v = (y + 0.5) * px;
+    const dv = linienAbstand(v, 1.25);
+    const versatz = v < 1.25 ? 0 : 1.25;
     for (let x = 0; x < n; x++) {
       const i = y * n + x;
-      const du = linienAbstand((x + 0.5) * px, 1.25);
+      const du = linienAbstand((x + 0.5) * px + versatz, 2.5);
       const breite = 0.13 + 0.035 * wellig[i]!;
       const spachtel = Math.max(1 - weich(0.02, breite, du), 1 - weich(0.02, breite, dv));
       const f = Math.max(fuge(du, 0.0006, 0.003, px), fuge(dv, 0.0006, 0.003, px));
@@ -268,9 +270,10 @@ export function gips(l: Leinwand): void {
       rau[i] = 0.925 + 0.025 * grob[i]! - 0.05 * spachtel;
     }
   }
-  for (let k = 0; k < 2; k++) {
+  // Senkrechte Ständer alle 62,5 cm, je Platte vier Schrauben
+  for (let k = 0; k < 4; k++) {
     for (let j = 0; j < 8; j++) {
-      l.stempel(0.625 + k * 1.25 + z.zwischen(-0.006, 0.006), 0.16 + j * 0.3125 + z.zwischen(-0.01, 0.01), 0.05, 0.05, (i, dx, dy) => {
+      l.stempel(0.3125 + k * 0.625 + z.zwischen(-0.006, 0.006), 0.156 + j * 0.3125 + z.zwischen(-0.01, 0.01), 0.05, 0.05, (i, dx, dy) => {
         const d = Math.sqrt(dx * dx + dy * dy);
         const fleck = 1 - weich(0.014, 0.036, d);
         ton[i]! += 0.025 * fleck;

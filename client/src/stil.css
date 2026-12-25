@@ -693,13 +693,13 @@ nav button[aria-pressed] {
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
   transition: background var(--kurz), color var(--kurz);
 }
-.waffenwahl button:hover,
-.wahl .felder button:hover,
-nav button[aria-pressed]:hover {
+.waffenwahl button:hover:not([aria-pressed='true']),
+.wahl .felder button:hover:not([aria-pressed='true']),
+nav button[aria-pressed]:hover:not([aria-pressed='true']) {
   background: var(--stahl);
 }
-.waffenwahl [aria-pressed='true'],
-.wahl [aria-pressed='true'],
+.waffenwahl button[aria-pressed='true'],
+.wahl .felder button[aria-pressed='true'],
 nav button[aria-pressed='true'] {
   background: var(--natrium);
   color: #1a1206;
@@ -882,10 +882,14 @@ nav button[aria-pressed='true'] {
   color: var(--leise);
 }
 .kreuzprobe {
-  position: relative;
-  height: 8.5rem;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  height: 7.5rem;
   margin-bottom: 0.4rem;
-  background: linear-gradient(90deg, #0b1420 0 25%, #454c55 25% 50%, #a56a2c 50% 75%, #c9d3de 75%);
+}
+.kreuzprobe > div {
+  position: relative;
+  overflow: hidden;
 }
 .farbwahl {
   display: flex;

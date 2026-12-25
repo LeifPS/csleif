@@ -258,7 +258,7 @@ export function blechOrange(l: Leinwand): void {
   reibeAb(l, vor, stellen);
 }
 
-/** Verzinktes Wellblech, Wellen senkrecht, alle Meter überlappt und auf den Kämmen verschraubt. */
+/** Verzinktes Wellblech, Wellen senkrecht: Tafeln von 1 mal 2 m, auf den Kämmen verschraubt. */
 export function wellblech(l: Leinwand): void {
   const { n, px, h, ton, rau, metall } = l;
   const z = new Zufall(l.saat);
@@ -267,7 +267,7 @@ export function wellblech(l: Leinwand): void {
   const WELLE = 0.125;
   const bahnen = [0.015, -0.015];
   for (let y = 0; y < n; y++) {
-    const stoss = fuge(linienAbstand((y + 0.5) * px, 2), 0.0005, 0.005, px);
+    const stoss = fuge(linienAbstand((y + 0.5) * px + 1, 2), 0.0005, 0.005, px);
     for (let x = 0; x < n; x++) {
       const u = (x + 0.5) * px;
       const i = y * n + x;

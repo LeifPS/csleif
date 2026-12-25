@@ -113,7 +113,7 @@ function WaffenSeite(p: { d: Daten }) {
       f(d.waffen[waffenNr(w.id)]!);
     });
   const st = (name: string, feld: keyof WaffenDaten['streuung'], max: number, einheit = '°') => (
-    <Regler name={name} wert={w.streuung[feld]} min={0} max={max} schritt={max > 3 ? 0.05 : 0.01} zeige={(x) => `${komma(x)} ${einheit}`} beiAenderung={(x) => setze((y) => (y.streuung[feld] = x))} />
+    <Regler name={name} wert={w.streuung[feld]} min={0} max={max} schritt={max > 3 ? 0.05 : 0.01} zeige={(x) => `${komma(x)}${einheit === '°' ? '' : ' '}${einheit}`} beiAenderung={(x) => setze((y) => (y.streuung[feld] = x))} />
   );
   return (
     <>

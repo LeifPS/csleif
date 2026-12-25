@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { useEffect, useRef } from 'preact/hooks';
-import { STANDARD_FADENKREUZ, STANDARD_TASTEN, aendere, einstellungen, type Aktion, type Fadenkreuz as KreuzWahl } from '../einstellungen.ts';
+import { GRAD_JE_SCHRITT, STANDARD_FADENKREUZ, STANDARD_TASTEN, aendere, einstellungen, type Aktion, type Fadenkreuz as KreuzWahl } from '../einstellungen.ts';
 import { tastenName } from '../tasten.ts';
 import { Fadenkreuz } from './hud.tsx';
 import { Knopf, Regler, Schalter, Wahl } from './teile.tsx';
@@ -149,7 +149,11 @@ function KreuzSeite() {
   return (
     <>
       <div class="kreuzprobe">
-        <Fadenkreuz vorschau />
+        {['#0b1420', '#454c55', '#a56a2c', '#c9d3de'].map((c) => (
+          <div key={c} style={{ background: c }}>
+            <Fadenkreuz vorschau />
+          </div>
+        ))}
       </div>
       <div class="farbwahl" role="group" aria-label="Farbe">
         {FARBEN.map((c) => (
@@ -226,7 +230,7 @@ export function Einstellungsfenster(p: { schliesse: () => void }) {
       <div class="inhalt">
         {reiter.value === 'steuerung' && (
           <>
-            <Regler name="Empfindlichkeit" wert={e.empfindlichkeit} min={0.1} max={8} schritt={0.01} zeige={komma} hinweis={`${Math.round(360 / (e.empfindlichkeit * 0.022))} Zählschritte für eine ganze Drehung`} beiAenderung={(x) => aendere({ empfindlichkeit: x })} />
+            <Regler name="Empfindlichkeit" wert={e.empfindlichkeit} min={0.1} max={8} schritt={0.01} zeige={komma} hinweis={`Eine ganze Drehung sind ${Math.round((360 / (e.empfindlichkeit * GRAD_JE_SCHRITT) / 800) * 2.54)} cm bei 800 DPI`} beiAenderung={(x) => aendere({ empfindlichkeit: x })} />
             <Regler name="Empfindlichkeit im Zielfernrohr" wert={e.empfindlichkeitZoom} min={0.2} max={2} schritt={0.01} zeige={komma} hinweis="1 fühlt sich gleich schnell an wie ohne Zielfernrohr" beiAenderung={(x) => aendere({ empfindlichkeitZoom: x })} />
             <Regler name="Sichtfeld" wert={e.sichtfeld} min={80} max={115} schritt={1} zeige={(x) => `${x}°`} hinweis="Waagerecht bei 16:9, breitere Bildschirme zeigen seitlich mehr" beiAenderung={(x) => aendere({ sichtfeld: x })} />
             <Schalter name="Maus senkrecht umkehren" an={e.mausUmkehren} beiAenderung={(an) => aendere({ mausUmkehren: an })} />

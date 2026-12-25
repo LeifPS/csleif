@@ -7,7 +7,7 @@ import { glaette, rauschen, wolken } from './rauschen.ts';
 /** Schüttung aus runden Kieseln. Große liegen oben, kleine füllen die Lücken. */
 export function kies(l: Leinwand): void {
   const z = new Zufall(l.saat);
-  l.ton.fill(0.3);
+  l.ton.fill(0.34);
   l.rau.fill(1);
   const steine: Brocken[] = [];
   const schuette = (zahl: number, von: number, bis: number, tief: number): void => {
@@ -24,7 +24,7 @@ export function kies(l: Leinwand): void {
         hoch: a * z.zwischen(0.45, 0.7),
         kx: z.zwischen(-0.22, 0.22),
         ky: z.zwischen(-0.22, 0.22),
-        ton: 0.66 + 0.7 * hell + (hell > 0.95 ? 0.25 : 0),
+        ton: 0.7 + 0.62 * hell + (hell > 0.95 ? 0.2 : 0),
         farbig: z.zwischen(-0.12, 0.12),
         rau: z.zwischen(0.84, 1),
         e3: z.zwischen(-0.16, 0.16),
@@ -37,7 +37,7 @@ export function kies(l: Leinwand): void {
   schuette(1000, 0.023, 0.036, 0.008);
   steine.sort((p, q) => p.basis - q.basis);
   for (const s of steine) lege(l, s);
-  nutzeAb(l, { radius: 0.03, mass: 0.018, hell: 0.08, dunkel: 0.6, matt: 0.03, schatten: 0.75 });
+  nutzeAb(l, { radius: 0.03, mass: 0.018, hell: 0.08, dunkel: 0.52, matt: 0.03, schatten: 0.75 });
 }
 
 /** Lockere Erde: Krümel in drei Größen, Mulden dunkel und feucht. */
@@ -81,7 +81,7 @@ export function erde(l: Leinwand): void {
   // Weichgezeichnet haben die Klumpen keine harten Kanten mehr, der feine Grus kommt danach darüber.
   const weiche = glaette(h, n, 0.005 / l.px);
   for (let i = 0; i < ton.length; i++) {
-    h[i] = 0.3 * h[i]! + 0.55 * weiche[i]! + 0.018 * huegel[i]! + 0.0008 * fein[i]!;
+    h[i] = 0.3 * h[i]! + 0.55 * weiche[i]! + 0.011 * huegel[i]! + 0.0008 * fein[i]!;
     ton[i]! *= 1 + 0.12 * feucht[i]! + 0.09 * fein[i]!;
     rau[i] = 0.965 + 0.06 * feucht[i]!;
     l.stich(i, 0.05 * feucht[i]!);
@@ -141,6 +141,9 @@ export function laub(l: Leinwand): void {
   const [R, G, B] = l.grund;
   frei.fill(0);
   h.fill(-0.02);
+  // Halbe Breite des Blatts vom Stiel (0) bis zur Spitze (1)
+  const STUFEN = 256;
+  const umriss = Float32Array.from({ length: STUFEN + 1 }, (_, k) => Math.max(0, Math.sin(Math.PI * (k / STUFEN) ** 0.78)) ** 0.85);
   const lagen = [
     { zahl: 300, ton: 0.42, basis: -0.02 },
     { zahl: 200, ton: 0.8, basis: -0.009 },
@@ -162,13 +165,14 @@ export function laub(l: Leinwand): void {
       // Gleichmäßig gestreut, sonst klaffen Löcher, die sich mit der Kachel wiederholen.
       const x = ((k * 0.7548777 + z.f() * 0.06) % 1) * l.meter;
       const y = ((k * 0.5698403 + z.f() * 0.06 + lage.basis * 20 + 1) % 1) * l.meter;
-      l.stempel(x, y, lang * 1.1, lang * 1.1, (i, dx, dy) => {
+      const quer = breit + Math.abs(krumm) / 4 + px;
+      l.stempel(x, y, Math.abs(c) * lang + Math.abs(s) * quer, Math.abs(s) * lang + Math.abs(c) * quer, (i, dx, dy) => {
         // t läuft vom Stiel (0) zur Spitze (1)
         const t = (dx * c + dy * s) / (2 * lang) + 0.5;
         if (t <= 0 || t >= 1) return;
         const q = dy * c - dx * s - krumm * (t - 0.5) * (t - 0.5);
         const aq = Math.abs(q);
-        const rand = breit * Math.sin(Math.PI * t ** 0.78) ** 0.85;
+        const rand = breit * umriss[Math.round(t * STUFEN)]!;
         const deckung = klemme((rand - aq) / px + 0.5, 0, 1);
         if (deckung === 0) return;
         const e = aq / Math.max(1e-4, rand);
