@@ -59,7 +59,20 @@ interface Kasten {
 }
 const kasten: Kasten = { halb: 0.36, hoehe: 1.8 };
 
+/** Letzte Anfrage dieses Takts. Wer steht, prüft den Boden vor und nach der Bewegung an derselben Stelle. */
+const zuletzt = { gilt: false, x: 0, y: 0, z: 0, nx: 0, ny: 0, nz: 0, hoehe: 0 };
+
 function fahre(u: BewegungsUmgebung, x: number, y: number, z: number, nx: number, ny: number, nz: number): void {
+  const a = zuletzt;
+  if (a.gilt && a.x === x && a.y === y && a.z === z && a.nx === nx && a.ny === ny && a.nz === nz && a.hoehe === kasten.hoehe) return;
+  a.gilt = true;
+  a.x = x;
+  a.y = y;
+  a.z = z;
+  a.nx = nx;
+  a.ny = ny;
+  a.nz = nz;
+  a.hoehe = kasten.hoehe;
   const hh = kasten.hoehe / 2;
   u.welt.fahreKasten(x, y + hh, z, nx, ny + hh, nz, kasten.halb, hh, kasten.halb, MASKE_SPIELER, t);
 }
@@ -78,6 +91,7 @@ export function bewege(s: Spieler, tasten: number, tempoMax: number, gesperrt: b
   folgen.leiterSchritt = false;
   folgen.sprung = false;
   folgen.landung = 0;
+  zuletzt.gilt = false;
   kasten.halb = b.halbeBreite;
   kasten.hoehe = mix(b.hoeheStehend, b.hoeheGeduckt, s.duck);
 

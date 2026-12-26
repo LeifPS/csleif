@@ -120,6 +120,19 @@ export interface Tipp {
   text: string;
 }
 
+/** Zeile im Teamfunk. */
+export interface Funkspruch {
+  id: number;
+  name: string;
+  team: number;
+  text: string;
+  /** Ein Gegner wurde gesichtet. */
+  warnung: boolean;
+}
+export const funk = signal<Funkspruch[]>([]);
+/** Funkrad offen? `wahl` ist der Sektor unter dem Zeiger oder -1. */
+export const funkrad = signal<{ wahl: number } | null>(null);
+
 /** Alles, was nur ein Match hat. */
 export const match = {
   an: signal(false),
@@ -172,3 +185,10 @@ export const leistung = signal<Leistung | null>(null);
 
 let laufend = 0;
 export const neueId = (): number => ++laufend;
+
+/** Zeigt einen Funkspruch für ein paar Sekunden. */
+export function zeigeFunk(f: Omit<Funkspruch, 'id'>): void {
+  const id = neueId();
+  funk.value = [...funk.peek().slice(-4), { ...f, id }];
+  setTimeout(() => (funk.value = funk.peek().filter((x) => x.id !== id)), 6000);
+}

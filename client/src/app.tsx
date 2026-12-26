@@ -18,6 +18,8 @@ import { Sitzung, type SitzungsWahl } from './spiel/sitzung.ts';
 import { Zeigersperre } from './spiel/zeigersperre.ts';
 import { TEAM_NETZWACHT, TEAM_NULLPHASE } from '../../shared/sim/spieler.ts';
 import { TEAM_NAMEN } from './spiel/matchregie.ts';
+import { AM_FUNK } from '../../shared/sim/funk.ts';
+import { FUNK_SPRUECHE, funkSektor } from './oberflaeche/funkrad.ts';
 import { tastenName } from './tasten.ts';
 import { Ton } from './ton/ton.ts';
 
@@ -68,6 +70,10 @@ class Ablauf {
       if (ende) this.sperre?.loese();
       const halt = ui.ansicht.value !== 'spiel' || !(ui.imSpiel.value || ui.kaufOffen.value || ende);
       if (this.sitzung?.wahl.modus === 'match') this.sitzung.setzePause(halt);
+    });
+    // Wer ausgeschaltet wird, dessen Funkrad geht zu, ohne etwas zu senden.
+    effect(() => {
+      if (!ui.hud.lebt.value) this.schliesseFunkrad();
     });
     laden.kaufe = (ware, fuer) => this.sitzung?.regie?.kaufe(ware, fuer) ?? false;
     laden.wiederhole = () => this.sitzung?.regie?.wiederhole();
@@ -168,6 +174,7 @@ class Ablauf {
 
   private aktion(a: Aktion, an: boolean): void {
     if (a === 'punkte') ui.punkteOffen.value = an;
+    if (a === 'funk') this.funkrad(an);
     if (!an) return;
     if (a === 'kaufen' && ui.match.darfKaufen.peek()) {
       ui.kaufOffen.value = true;
@@ -179,6 +186,40 @@ class Ablauf {
       ui.werkstattOffen.value = !ui.werkstattOffen.peek();
       if (ui.werkstattOffen.peek()) this.sperre?.loese();
     }
+  }
+
+  /** Das Funkrad ist offen, solange die Taste unten ist. Beim Loslassen geht der gewählte Spruch hinaus. */
+  private funkrad(an: boolean): void {
+    const e = this.sitzung?.eingabe;
+    if (e === undefined) return;
+    if (an) {
+      if (!ui.match.an.peek() || !ui.hud.lebt.peek() || ui.match.phase.peek() === PH_ENDE) return;
+      e.rad = { x: 0, y: 0 };
+      e.beiRad = (x, y) => {
+        const wahl = funkSektor(x, y);
+        if (ui.funkrad.peek()?.wahl === wahl) return;
+        ui.funkrad.value = { wahl };
+        if (wahl >= 0) ton.oberflaeche('zeigen');
+      };
+      e.beiRadZiffer = (n) => {
+        if (n <= FUNK_SPRUECHE.length) this.funke(n - 1);
+      };
+      ui.funkrad.value = { wahl: -1 };
+      return;
+    }
+    const wahl = ui.funkrad.peek()?.wahl ?? -1;
+    if (wahl >= 0) this.funke(wahl);
+    this.schliesseFunkrad();
+  }
+
+  private funke(wahl: number): void {
+    this.sitzung?.klient.aktion(AM_FUNK, FUNK_SPRUECHE[wahl]!.was);
+    this.schliesseFunkrad();
+  }
+
+  private schliesseFunkrad(): void {
+    if (this.sitzung !== null) this.sitzung.eingabe.rad = null;
+    ui.funkrad.value = null;
   }
 
   private fehler(text: string): void {
@@ -197,6 +238,8 @@ class Ablauf {
     ui.imSpiel.value = false;
     ui.begonnen.value = false;
     ui.punkteOffen.value = false;
+    ui.funkrad.value = null;
+    ui.funk.value = [];
     ui.abschuesse.value = [];
     ui.trefferZeichen.value = null;
     for (const z of [ui.stand.schuesse, ui.stand.treffer, ui.stand.kopf, ui.stand.aus]) z.value = 0;

@@ -5,7 +5,7 @@ import { HAND_BEREIT, SPIELER_FELDER, aktiveWaffe, type Spieler } from '../sim/s
 import { NachrichtenFehler, type Leser, type Schreiber } from './puffer.ts';
 
 /** Erhöhen, sobald sich irgendein Format ändert. Alte Clients bekommen dann eine klare Meldung statt Datensalat. */
-export const PROTOKOLL = 2;
+export const PROTOKOLL = 3;
 
 /** Vom Client zum Raum. */
 export const C_HALLO = 1;

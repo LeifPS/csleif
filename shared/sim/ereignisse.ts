@@ -28,6 +28,8 @@ export type Ereignis =
   | { art: 'auftritt'; nr: number; gier: number }
   /** Etwas am Überlader: siehe EINSATZ_*. */
   | { art: 'einsatz'; nr: number; was: number; x: number; y: number; z: number }
+  /** Funkspruch, nur für das eigene Team: siehe FUNK_*. */
+  | { art: 'funk'; nr: number; was: number; wert: number }
   /** Der Überlader ist hochgegangen. */
   | { art: 'hoch'; x: number; y: number; z: number };
 

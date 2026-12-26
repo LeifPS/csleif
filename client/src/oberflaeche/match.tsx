@@ -4,9 +4,10 @@ import { PH_KAUF, PH_NACHSPIEL, PH_RUNDE, PH_SCHARF } from '../../../shared/sim/
 import { KEINE_WAFFE } from '../../../shared/daten/daten.ts';
 import { einstellungen } from '../einstellungen.ts';
 import { tastenName } from '../tasten.ts';
+import { Funkrad, Teamfunk } from './funk.tsx';
 import { Minikarte } from './minikarte.tsx';
 import { WaffenZeichen, Zeichen, watt } from './symbole.tsx';
-import { hud, imSpiel, kaufOffen, match as m, punkteOffen, spielDaten, type MatchZeile } from './zustand.ts';
+import { funkrad, hud, imSpiel, kaufOffen, match as m, punkteOffen, spielDaten, type MatchZeile } from './zustand.ts';
 
 const NAMEN = ['', 'Nullphase', 'Netzwacht'];
 
@@ -152,7 +153,7 @@ function Tipp() {
       </div>
     );
   }
-  if (t === null || kaufOffen.value) return null;
+  if (t === null || kaufOffen.value || funkrad.value !== null) return null;
   const taste = einstellungen.value.tasten[t.aktion][0];
   return (
     <p class="tipp">
@@ -300,6 +301,8 @@ export function MatchHud() {
     <>
       <Kopfleiste />
       <Minikarte />
+      <Teamfunk />
+      <Funkrad />
       {hud.lebt.value && <Geld />}
       {!punkteOffen.value && !kaufOffen.value && imSpiel.value && <Ansage />}
       {imSpiel.value && !punkteOffen.value && <Tipp />}

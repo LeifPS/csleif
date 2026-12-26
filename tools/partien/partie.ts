@@ -107,12 +107,12 @@ export function spielePartie(karte: KartenId, seed: number, stufen: [number, num
       }
       phase = match.phase;
     }
-    // Wer den Überlader trägt und 25 s lang keinen Meter weit kommt, hängt.
+    // Wer den Überlader trägt und 32 s lang keinen Meter weit kommt, hängt.
     if ((match.phase === PH_RUNDE || match.phase === PH_SCHARF) && sim.takt % 30 === 0) {
       sim.spieler.forEach((s, i) => {
         const o = ort[i]!;
         if (!s.lebt || !s.ueberlader || s.team !== TEAM_NULLPHASE || match.phase !== PH_RUNDE || (s.x - o.x) ** 2 + (s.z - o.z) ** 2 > 1) ort[i] = { x: s.x, z: s.z, seit: sim.takt };
-        else if (sim.takt - o.seit === 25 * TAKT_RATE) fest.push(`Runde ${match.runde}, Platz ${s.nr} bei (${s.x.toFixed(1)}, ${s.y.toFixed(1)}, ${s.z.toFixed(1)})`);
+        else if (sim.takt - o.seit === 32 * TAKT_RATE) fest.push(`Runde ${match.runde}, Platz ${s.nr} bei (${s.x.toFixed(1)}, ${s.y.toFixed(1)}, ${s.z.toFixed(1)})`);
       });
     }
   }

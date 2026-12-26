@@ -266,6 +266,11 @@ export function baueTalsperre(): Karte {
   b.quader(13.8, T, 17.6, 15, 2.4, 18.8, 'kiste');
   b.quader(12.2, T, 29.6, 15.4, 1.1, 30.6, 'blech_orange');
   b.quader(25.6, T, 30.8, 28.8, 2.4, 32.8, 'blech');
+  // Betonleitwände auf der Ostseite: Wer den Knoten hält oder zurückholt, hat brusthohe Deckung nach Westen und zur Galerie.
+  b.quader(19.6, T, 28.4, 20.2, 1.15, 31, 'beton_hell');
+  b.quader(16.6, T, 33.6, 19.4, 1.15, 34.2, 'beton_hell');
+  b.quader(30.4, T, 25.2, 31, 1.15, 28, 'beton_hell');
+  b.quader(19.4, T, 16.4, 22.2, 1.15, 17, 'beton_hell');
   // Werkstatt an der Südwestecke
   b.wand(4, 29.6, 4, 36, T, 3.2, 0.2, 'gips', [{ ab: 4.5, breite: 1.5, unten: T, oben: 2.3 }]);
   b.wand(-6, 29.6, 4, 29.6, T, 3.2, 0.2, 'gips', [{ ab: 3.6, breite: 1.6, unten: T, oben: 2.3 }]);

@@ -12,6 +12,8 @@ import type { ModusId } from '../../../shared/sim/simulation.ts';
 import { PH_ENDE, PH_KAUF, PH_NACHSPIEL, PH_RUNDE, PH_SCHARF } from '../../../shared/sim/einsatz.ts';
 import { EINSATZ_ABBRUCH, EINSATZ_ANGESCHLOSSEN, EINSATZ_ANSCHLIESSEN, EINSATZ_ENTLADEN, EINSATZ_ENTLADEN_FERTIG } from '../../../shared/sim/ereignisse.ts';
 import type { MatchOptionen, MatchStand } from '../../../shared/sim/modi/match.ts';
+import { FUNK_KONTAKT } from '../../../shared/sim/funk.ts';
+import { funkText } from '../oberflaeche/funkrad.ts';
 import { pulsTempo } from '../../../shared/sim/stromnetz.ts';
 import { PLATZ_UEBERLADER } from '../../../shared/sim/befehl.ts';
 import { HAND_BEREIT, HAND_NACHLADEN, HAND_PATRONEN, HAND_ZIEHEN, aktiveWaffe, aktiveWaffenDaten } from '../../../shared/sim/spieler.ts';
@@ -372,6 +374,12 @@ export class Sitzung {
         }
         b.figuren?.auftritt(e.nr, jetzt);
         return;
+      case 'funk': {
+        const wo = e.was === FUNK_KONTAKT ? k.karte!.zonen[e.wert]?.name : undefined;
+        ui.zeigeFunk({ name: e.nr === ich ? 'Du' : this.name(e.nr), team: this.team(e.nr), text: funkText(e.was, wo), warnung: e.was === FUNK_KONTAKT });
+        if (e.nr !== ich) this.ton?.oberflaeche('nachricht');
+        return;
+      }
       case 'einsatz': {
         const ort = [e.x, e.y + 0.4, e.z] as const;
         const zange = ui.match.zeilen.peek()[e.nr]?.entladezange === true;

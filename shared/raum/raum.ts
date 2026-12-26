@@ -336,6 +336,7 @@ export class Raum {
   private bekommt(s: Spieler, e: Ereignis): boolean {
     if (e.art === 'schuss') return e.abgabe.schuetze !== s.nr;
     if (e.art === 'schritt' || e.art === 'sprung' || e.art === 'landung' || e.art === 'hand') return e.nr !== s.nr;
+    if (e.art === 'funk') return this.sim.spieler[e.nr]!.team === s.team;
     return true;
   }
 

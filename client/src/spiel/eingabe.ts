@@ -27,6 +27,8 @@ import { AKTIONEN, GRAD_JE_SCHRITT, einstellungen, type Aktion } from '../einste
 
 const RAD = Math.PI / 180;
 const MAX_NEIGUNG = 89 * RAD;
+/** So weit in Zählschritten lässt sich der Zeiger im Funkrad auslenken. */
+export const RAD_RAND = 110;
 
 const BITS: Partial<Record<Aktion, number>> = {
   vor: T_VOR,
@@ -75,6 +77,11 @@ export class Eingabe implements EingabeQuelle {
   beiAktion: (a: Aktion, gedrueckt: boolean) => void = () => {};
   /** Jede gedrückte Aktion, auch die der Figur. Fürs Zuschauen. */
   beiDruck: (a: Aktion) => void = () => {};
+  /** Solange ein Rad offen ist, wählt die Maus dort aus, statt den Blick zu drehen. Werte in Zählschritten von der Mitte aus. */
+  rad: { x: number; y: number } | null = null;
+  beiRad: (x: number, y: number) => void = () => {};
+  /** Zifferntaste bei offenem Rad, 1 bis 9. */
+  beiRadZiffer: (n: number) => void = () => {};
   /** Eigene Figur, damit das Mausrad nur auf belegte Plätze springt. */
   figur: Spieler | null = null;
 
@@ -173,6 +180,15 @@ export class Eingabe implements EingabeQuelle {
   }
 
   private drehe(dx: number, dy: number, zeit: number): void {
+    if (this.rad !== null) {
+      // Weiter als bis zum Rand wandert der Zeiger nicht, damit jede Umkehr sofort wirkt.
+      const x = this.rad.x + dx;
+      const y = this.rad.y + dy;
+      const l = Math.max(1, Math.hypot(x, y) / RAD_RAND);
+      this.rad = { x: x / l, y: y / l };
+      this.beiRad(this.rad.x, this.rad.y);
+      return;
+    }
     const s = einstellungen.peek();
     const f = s.empfindlichkeit * GRAD_JE_SCHRITT * RAD * this.zoomFaktor;
     this.gier -= dx * f;
@@ -184,6 +200,10 @@ export class Eingabe implements EingabeQuelle {
   }
 
   private taste(code: string, an: boolean, zeit: number): void {
+    if (this.rad !== null && an && /^Digit[1-9]$/.test(code)) {
+      this.beiRadZiffer(Number(code[5]));
+      return;
+    }
     const l = this.nachTaste.get(code);
     if (l === undefined) return;
     for (const a of l) this.loese(a, an, zeit);

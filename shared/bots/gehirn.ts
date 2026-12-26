@@ -1,7 +1,7 @@
 import { knotenBei } from '../sim/einsatz.ts';
 import type { WaffenDaten } from '../daten/daten.ts';
 import botJson from '../daten/bots.json' with { type: 'json' };
-import { GRAD, atan2, cos, klemme, mix, sin, winkelDiff, winkelNorm } from '../mathe/mathe.ts';
+import { GRAD, TAU, atan2, cos, klemme, mix, sin, winkelDiff, winkelNorm } from '../mathe/mathe.ts';
 import { Zufall, streuwert } from '../mathe/zufall.ts';
 import { GANG_FALL, GANG_GEHEN, GANG_LEITER, GANG_SPRUNG, type WegPunkt } from '../nav/netz.ts';
 import {
@@ -28,7 +28,7 @@ import type { Pruefsumme } from '../sim/pruefsumme.ts';
 import type { Simulation } from '../sim/simulation.ts';
 import { HAND_ANSCHLIESSEN, HAND_BEREIT, HAND_ENTLADEN, HAND_NACHLADEN, aktiveWaffenDaten, augenHoehe, type Spieler } from '../sim/spieler.ts';
 import { leereHaltung } from '../sim/verlauf.ts';
-import { MASKE_SICHT } from '../welt/kollision.ts';
+import { MASKE_SICHT, MASKE_SPIELER } from '../welt/kollision.ts';
 import type { KartenWissen, Ort } from './wissen.ts';
 
 export type BotStufe = (typeof botJson.stufen)[number];
@@ -67,7 +67,7 @@ export interface Auftrag {
   blicke: { x: number; y: number; z: number }[];
   /** Leise gehen, sobald der Weg zum Ziel kürzer ist als das. */
   leiseAb: number;
-  /** Nicht auf Kämpfe einlassen, wenn es sich vermeiden lässt. */
+  /** Zügig durchlaufen, keine Zeit hinter Ecken verlieren. */
   eilig: boolean;
   /** Bevorzugte Flächen: Alles andere wird bei der Wegsuche teurer. */
   weg: ReadonlySet<number> | null;
@@ -128,6 +128,12 @@ export class Gehirn {
   private blickNr = 0;
   private blickBis = 0;
   private schrecken = 0;
+  /** Platz hinter der Ecke, solange der Bot dort Schutz sucht. */
+  private deckung: { x: number; z: number } | null = null;
+  private deckungBis = 0;
+  private deckungWieder = 0;
+  /** Lebenspunkte zu Beginn des laufenden Schusswechsels. */
+  private lpVorher = 100;
   private schreckX = 0;
   private schreckZ = 0;
 
@@ -151,6 +157,9 @@ export class Gehirn {
     this.vGier = 0;
     this.vNeigung = 0;
     this.schrecken = 0;
+    this.verdacht = null;
+    this.deckung = null;
+    this.deckungWieder = 0;
     this.imBurst = 0;
     this.festTakt = sim.takt;
     this.festZahl = 0;
@@ -208,7 +217,7 @@ export class Gehirn {
       const bewegt = g.vx * g.vx + g.vz * g.vz > 4 ? 1.15 : 0.9;
       const frisch = sim.takt - k.gesehen < TAKT_RATE * 1.5 ? 1.7 : 1;
       // Wer einen Winkel hält, ist auf genau diese Stelle gefasst. Im vollen Lauf sieht man schlechter.
-      const gefasst = eigen2 < 1 ? (this.amZiel && c > 0.985 ? 1.6 : 1.1) : eigen2 > 16 ? 0.8 : 1;
+      const gefasst = eigen2 < 1 ? (this.amZiel && c > 0.985 ? 2.2 : 1.1) : eigen2 > 16 ? 0.8 : 1;
       k.gewissheit = Math.min(1, k.gewissheit + ((3 * TAKT) / this.stufe.reaktion) * rand * weit * hell * bewegt * frisch * gefasst);
       if (k.gewissheit < 1) continue;
       if (!k.sichtbar && sim.takt - k.gesehen > TAKT_RATE) k.meldenAb = sim.takt + this.stufe.melden * TAKT_RATE * this.zufall.zwischen(0.7, 1.3);
@@ -293,10 +302,14 @@ export class Gehirn {
     this.kopf = this.zufall.wahr(this.stufe.kopf);
     const k = this.kenntnis[bestes]!;
     const winkel = Math.abs(winkelDiff(s.gier, atan2(-(k.x - s.x), -(k.z - s.z)))) / GRAD;
-    const grob = this.stufe.zielFehler * (0.5 + Math.min(1.5, winkel / 40));
+    // Wer auf die Stelle gefasst war, zielt schon fast richtig. Im Lauf überrascht zu werden, kostet Genauigkeit.
+    const tempo2 = s.vx * s.vx + s.vz * s.vz;
+    const gefasst = tempo2 < 1 && winkel < 12 ? 0.4 : tempo2 > 9 ? 1.35 : 1;
+    const grob = this.stufe.zielFehler * (0.5 + Math.min(1.5, winkel / 40)) * gefasst;
     this.fehlerG = this.zufall.glocke() * grob;
     this.fehlerN = this.zufall.glocke() * grob * 0.6;
     this.duckt = this.zufall.wahr(0.22);
+    this.lpVorher = s.lp;
     this.imBurst = 0;
   }
 
@@ -312,7 +325,9 @@ export class Gehirn {
       b.tasten = T_BENUTZEN;
       return;
     }
-    if (this.ziel >= 0) this.kaempfe(sim, wissen, s, b);
+    if (this.deckung !== null && this.bleibInDeckung(sim, s, b)) {
+      // Alles Weitere wartet, bis es wieder hinausgeht.
+    } else if (this.ziel >= 0) this.kaempfe(sim, wissen, s, b);
     else this.erledige(sim, wissen, s, b);
     this.waehleWaffe(sim, s, b);
   }
@@ -418,9 +433,86 @@ export class Gehirn {
       this.tanze(wissen, s, b, zielGier, flach, w);
     }
 
+    if (this.suchtDeckung(sim, wissen, s, magazin, flach)) return;
     if (!willSchiessen) return;
     if (this.stoppt && !imLauf && !genau) return;
     this.feuere(sim, s, b, w, flach);
+  }
+
+  // ---------------------------------------------------------------- Deckung
+
+  /** Hinter die Ecke: bei leerem Magazin oder schwer angeschlagen. Wer stürmt, tut das nur zum Nachladen. */
+  private suchtDeckung(sim: Simulation, wissen: KartenWissen, s: Spieler, magazin: number, weit: number): boolean {
+    if (sim.takt < this.deckungWieder || weit < 5 || (sim.takt + s.nr) % 6 !== 0) return false;
+    const leer = s.hand === HAND_NACHLADEN || (magazin === 0 && s.hand === HAND_BEREIT);
+    let grund = leer;
+    if (!grund && !this.auftrag.eilig) grund = s.lp < 35 && s.lp < this.lpVorher;
+    if (!grund) return false;
+    this.deckungWieder = sim.takt + Math.floor(0.7 * TAKT_RATE);
+    if (!this.zufall.wahr(this.stufe.deckung)) return false;
+    const p = this.sucheDeckung(sim, wissen, s);
+    if (p === null) return false;
+    this.deckung = p;
+    this.deckungBis = sim.takt + Math.floor(this.zufall.zwischen(0.9, 1.8) * TAKT_RATE);
+    this.imBurst = 0;
+    return true;
+  }
+
+  /** Nächste Stelle in wenigen Schritten, die keiner der bekannten Gegner einsieht. */
+  private sucheDeckung(sim: Simulation, wissen: KartenWissen, s: Spieler): { x: number; z: number } | null {
+    const auge = s.y + 1.6;
+    for (const r of [1, 1.7, 2.5]) {
+      let bestes: { x: number; z: number } | null = null;
+      let wert = -Infinity;
+      for (let i = 0; i < 8; i++) {
+        const w = (i / 8) * TAU;
+        const x = s.x + sin(w) * r;
+        const z = s.z + cos(w) * r;
+        const f = wissen.netz.flaecheBei(x, s.y, z);
+        if (f < 0 || !nahAuf(wissen, f, x, s.y, z) || !sim.welt.streckeFrei(s.x, s.y + 0.6, s.z, x, s.y + 0.6, z, MASKE_SPIELER)) continue;
+        let gesehen = false;
+        for (const k of this.kenntnis) {
+          if (sim.takt - k.gesehen < 1.5 * TAKT_RATE && sim.welt.streckeFrei(x, auge, z, k.x, k.y + 1.5, k.z, MASKE_SICHT)) {
+            gesehen = true;
+            break;
+          }
+        }
+        if (gesehen) continue;
+        // Was ohnehin schon in Laufrichtung liegt, ist schneller erreicht.
+        const v = sin(w) * s.vx + cos(w) * s.vz;
+        if (v > wert) {
+          wert = v;
+          bestes = { x, z };
+        }
+      }
+      if (bestes !== null) return bestes;
+    }
+    return null;
+  }
+
+  /** Bleibt hinter der Ecke, lädt nach und behält die Stelle im Blick. Kommt jemand nach, wird gekämpft. */
+  private bleibInDeckung(sim: Simulation, s: Spieler, b: Befehl): boolean {
+    const p = this.deckung!;
+    const dx = p.x - s.x;
+    const dz = p.z - s.z;
+    const da = dx * dx + dz * dz < 0.09;
+    const k = this.ziel >= 0 ? this.kenntnis[this.ziel]! : null;
+    if (sim.takt >= this.deckungBis || (da && k !== null && k.sichtbar)) {
+      this.deckung = null;
+      this.deckungWieder = sim.takt + Math.floor(this.zufall.zwischen(0.5, 1.1) * TAKT_RATE);
+      return false;
+    }
+    let letzter: Kenntnis | null = null;
+    for (const x of this.kenntnis) if (x.gesehen > 0 && (letzter === null || x.gesehen > letzter.gesehen)) letzter = x;
+    if (letzter !== null) this.blickeZu(s, b, letzter.x, letzter.y + 1.5, letzter.z, 0.8);
+    if (da) this.bremse(s, b);
+    else this.laufeZu(s, b, p.x, p.z);
+    const w = aktiveWaffenDaten(s, sim.daten);
+    if (w !== null && w.magazin > 0 && s.hand === HAND_BEREIT && aktiveReserve(s) > 0 && aktivesMagazin(s) < w.magazin * 0.4) {
+      b.tasten |= T_NACHLADEN;
+      this.deckungBis = Math.max(this.deckungBis, sim.takt + Math.floor(((w.nachladen?.art === 'magazin' ? w.nachladen.einsetzen : 1) + 0.3) * TAKT_RATE));
+    }
+    return true;
   }
 
   /** Feuerstöße je nach Entfernung: nah durchziehen, weit in kurzen Stößen. */
@@ -439,7 +531,7 @@ export class Gehirn {
       }
       return;
     }
-    const laenge = weit < 9 ? 99 : weit < 17 ? 7 : weit < 28 ? 4 : 2;
+    const laenge = weit < 9 ? 99 : feuerstoss(w, weit < 17 ? 5.3 : weit < 28 ? 2.4 : 0.9);
     if (this.imBurst === 0) {
       this.klicke(b);
       this.imBurst = s.schussNr + 1;
@@ -533,6 +625,7 @@ export class Gehirn {
   private erledige(sim: Simulation, wissen: KartenWissen, s: Spieler, b: Befehl): void {
     const a = this.auftrag;
     this.zittere(sim, 10);
+    this.sucheVerdacht(sim, s);
     if (sim.takt < s.laufenAb || a.ort === null || sim.takt < this.startAb) {
       this.schaueUm(sim, s, b);
       return;
@@ -565,10 +658,32 @@ export class Gehirn {
     return t;
   }
 
+  /** Letzter bekannter Ort eines Gegners, den man von hier aus einsehen kann. Meldungen der Mitspieler zählen mit. */
+  private sucheVerdacht(sim: Simulation, s: Spieler): void {
+    if ((sim.takt + s.nr) % 8 !== 0) return;
+    this.verdacht = null;
+    let wert = Infinity;
+    for (const g of sim.spieler) {
+      const k = this.kenntnis[g.nr]!;
+      if (g.team === s.team || !g.lebt || k.sichtbar || sim.takt - k.takt > this.stufe.gedaechtnis * TAKT_RATE) continue;
+      const d = Math.sqrt((k.x - s.x) * (k.x - s.x) + (k.z - s.z) * (k.z - s.z));
+      if (d < 1.5 || d > 45) continue;
+      const w = d + ((sim.takt - k.takt) / TAKT_RATE) * 5 + k.ungenau * 2;
+      if (w >= wert || !sim.welt.streckeFrei(s.x, s.y + 1.6, s.z, k.x, k.y + 1.6, k.z, MASKE_SICHT)) continue;
+      wert = w;
+      this.verdacht = k;
+    }
+  }
+  private verdacht: Kenntnis | null = null;
+
   /** Stehend die Zugänge abdecken und auf Geräusche reagieren. */
   private schaueUm(sim: Simulation, s: Spieler, b: Befehl): void {
     if (sim.takt < this.schrecken) {
       this.blickeZu(s, b, this.schreckX, s.y + 1.5, this.schreckZ, 0.55);
+      return;
+    }
+    if (this.verdacht !== null) {
+      this.blickeZu(s, b, this.verdacht.x, this.verdacht.y + 1.45, this.verdacht.z, 0.6);
       return;
     }
     const blicke = this.auftrag.blicke;
@@ -628,6 +743,7 @@ export class Gehirn {
       }
       const v = this.vorausPunkt(s, 7);
       if (sim.takt < this.schrecken) this.blickeZu(s, b, this.schreckX, s.y + 1.5, this.schreckZ, 0.5);
+      else if (this.verdacht !== null) this.blickeZu(s, b, this.verdacht.x, this.verdacht.y + 1.45, this.verdacht.z, 0.5);
       else this.blickeZu(s, b, v.x, v.y + 1.5, v.z, 0.45);
       this.laufeZu(s, b, p.x, p.z);
       this.weicheAus(sim, s, b);
@@ -798,6 +914,14 @@ export class Gehirn {
     p.zahl(this.vGier);
     p.zahl(this.auftrag.art);
   }
+}
+
+/** So viele Schüsse, bis der Lauf um `hub` Grad gestiegen ist. Mit ruhigen Waffen lohnen sich längere Feuerstöße. */
+function feuerstoss(w: WaffenDaten, hub: number): number {
+  const m = w.rueckstoss.muster;
+  let n = 2;
+  while (n < 12 && n < m.length && m[n]![1]! < hub) n++;
+  return n;
 }
 
 function nahAuf(wissen: KartenWissen, f: number, x: number, y: number, z: number): boolean {

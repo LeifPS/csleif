@@ -40,7 +40,7 @@ export interface Modus {
   steuere?(sim: Simulation, s: Spieler, b: Befehl): boolean;
   vorTakt(sim: Simulation): void;
   nachTakt(sim: Simulation): void;
-  beiAus(sim: Simulation, opfer: Spieler, taeter: Spieler | null): void;
+  beiAus(sim: Simulation, opfer: Spieler, taeter: Spieler | null, waffe: number): void;
   /** Schreibt den Spielstand aus Sicht eines Spielers. Wird nur übertragen, wenn er sich geändert hat. */
   schreibeStand(sim: Simulation, w: Schreiber, betrachter: Spieler): void;
   pruefe(p: Pruefsumme): void;
@@ -144,8 +144,11 @@ export class Simulation {
     this.modus.beginne(this);
   }
 
+  private zwischen: Ereignis[] = [];
+  private imTakt = false;
+
   melde(e: Ereignis): void {
-    this.ereignisse.push(e);
+    (this.imTakt ? this.ereignisse : this.zwischen).push(e);
   }
 
   /** Handgriffe außerhalb eines Befehls: Ausrüsten durch den Modus, ohne Geräusch. */
@@ -209,7 +212,10 @@ export class Simulation {
    */
   schritt(befehle: readonly (Befehl | null | undefined)[]): void {
     this.vorigeEreignisse = this.ereignisse;
-    this.ereignisse = [];
+    // Was zwischen zwei Takten geschah, etwa ein Einkauf, gehört zum nächsten.
+    this.ereignisse = this.zwischen;
+    this.zwischen = [];
+    this.imTakt = true;
     this.offen = [];
     this.modus.vorTakt(this);
     this.hand.takt = this.takt;
@@ -234,6 +240,7 @@ export class Simulation {
     this.modus.nachTakt(this);
     this.verlauf.zeichneAuf(this.takt, this.spieler);
     this.takt++;
+    this.imTakt = false;
   }
 
   private schrittSpieler(s: Spieler, b: Befehl): void {
@@ -403,7 +410,7 @@ export class Simulation {
     // Stoßrichtung als Gier: weg vom Täter, sonst nach hinten.
     const stoss = taeter !== null && taeter !== opfer ? atan2(-(opfer.x - taeter.x), -(opfer.z - taeter.z)) : opfer.gier + PI;
     this.melde({ art: 'aus', opfer: opfer.nr, taeter: taeter === null ? -1 : taeter.nr, helfer, waffe, kopf: zone === ZONE_KOPF, durchWand, x: opfer.x, y: opfer.y, z: opfer.z, gier: opfer.gier, stoss });
-    this.modus.beiAus(this, opfer, taeter);
+    this.modus.beiAus(this, opfer, taeter, waffe);
   }
 
   /** Prüfsumme über den gesamten Spielzustand. */

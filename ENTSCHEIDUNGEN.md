@@ -68,6 +68,22 @@ Je Punkt eine Entscheidung und ein Satz, warum.
 44. **Bots, die einen Winkel halten, erkennen dort schneller, im vollen Lauf langsamer.** Das ist menschlich und belohnt vorsichtiges Vorgehen.
 45. **Zum Warten taugt nur eine Stelle mit festem Boden rundum.** Vorher standen Bots auf Geländern und in Leiteröffnungen.
 
+Nachgetragen, deshalb außer der Reihe nummeriert:
+
+57. **Angriffe folgen fünf Plänen: Sturm, Zange, Vorfühlen, Finte und jeder für sich.** Niedrige Stufen sprechen sich selten ab, hohe fast immer. Das unterscheidet sie stärker als die Treffsicherheit.
+58. **Abgestimmte Verteidiger halten oft zwei Springer zwischen den Knoten.** Geschlossene fünf gegen getrennte zwei und drei gewinnen sonst fast immer.
+59. **Zurückerobert wird ab vier Leuten von zwei Seiten zugleich.** Einzeln eintreffende Verteidiger verlieren jeden Kampf.
+60. **Bots ziehen sich bei Überzahl nicht zurück.** Ausprobiert und gemessen: Es hat der Netzwacht geschadet.
+61. **Feuerstöße der Bots enden, wenn der Lauf zu weit gestiegen ist, nicht nach fester Schusszahl.** So nutzen sie ruhige Waffen wie die Ohm richtig.
+62. **Gesammelt wird außer Sicht des Knotens und aller guten Stellungen.** Vorher standen Angreifer beim Warten im Schussfeld.
+63. **In der Turbinenhalle stehen vier brusthohe Leitwände.** Ohne sie hatte die Verteidigung an Knoten A keine brauchbare Deckung.
+64. **Welche Lampe wohin leuchtet, wissen Bots je Fläche im Voraus, wie hell sie brennt, erst im Moment.** Sie sehen damit dasselbe Licht wie die Spieler und kosten kaum Rechenzeit.
+65. **„Mitkommen“ gilt für höchstens drei Bots in der Nähe, „Halten“ zuerst für die Begleiter.** Der Rest der Karte bleibt so besetzt.
+66. **„Knoten A“ oder „Knoten B“ lässt als Verteidiger einen Bot am anderen Knoten.** Sonst wäre der Rücken ganz offen.
+67. **Kurz vor dem Hochgehen zählt nur noch das Entladen, auch gegen ein Kommando.** Sonst verlöre man Runden, weil der Bot neben einem stehen bleibt.
+68. **Ausgeschaltete können nicht funken.** Sie sehen beim Zuschauen mehr, als das Team wissen darf.
+69. **Bots melden gesichtete Gegner mit dem Namen des Bereichs, aber nicht auf der Minikarte.** Man muss die Karte kennen und selbst schauen.
+
 ## Licht, Bild und Anzeige im Match
 
 46. **Alle Lampen zusammen flackern höchstens 2,8-mal je Sekunde, dazu gibt es „Flackern abschwächen“.** Schnellere Lichtwechsel über das ganze Bild können Anfälle auslösen.
@@ -81,3 +97,5 @@ Je Punkt eine Entscheidung und ein Satz, warum.
 54. **Im Geldverlauf stehen „Dein Team“ und „Gegner“ statt der Teamfarben.** Die Farben wechseln zur Halbzeit und wären dort falsch.
 55. **Offline hält das Pausenmenü die Zeit an.** Gegen Bots wartet niemand auf dich.
 56. **`?pruefen` legt das laufende Spiel für automatische Prüfungen offen und erlaubt offline kürzere Phasen.** Online hat es keine Wirkung, dort entscheidet der Server.
+70. **Das Funkrad öffnet, solange die Taste gedrückt ist, und wählt mit der Maus oder den Ziffern 1 bis 5.** Beim Loslassen in der Mitte wird nichts gesendet.
+71. **Die Empfindlichkeit im Zielfernrohr folgt dem Bildmaßstab.** Eine Handbewegung wandert in jeder Zoomstufe gleich weit über den Bildschirm.

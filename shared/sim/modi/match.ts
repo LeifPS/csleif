@@ -12,6 +12,7 @@ import { WARE_HELM, WARE_WESTE, WARE_ZANGE, ausruestungsWert, pruefeKauf } from 
 import type { Pruefsumme } from '../pruefsumme.ts';
 import type { Welt } from '../../welt/welt.ts';
 import type { Modus, Simulation } from '../simulation.ts';
+import { AM_FUNK, FUNK_PAUSE, FUNK_WAFFE } from '../funk.ts';
 import { STROM_AUS, STROM_HELL, STROM_RUHIG, STROM_UEBERLADEN, neuerStrom, type Strom } from '../stromnetz.ts';
 import { HAND_ANSCHLIESSEN, HAND_BEREIT, HAND_ENTLADEN, TEAM_NETZWACHT, TEAM_NULLPHASE, type Spieler } from '../spieler.ts';
 
@@ -77,6 +78,8 @@ export class Match implements Modus {
   /** Figuren, an denen gerade ein Mensch sitzt. */
   private readonly mensch: boolean[] = new Array<boolean>(10).fill(false);
   private fertigerEinsatz = 0;
+  /** Ab wann jeder wieder funken darf. */
+  private readonly funkAb: number[] = new Array<number>(10).fill(0);
 
   constructor(o?: Partial<MatchOptionen>) {
     this.optionen = { stufen: o?.stufen ?? [1, 1] };
@@ -360,7 +363,7 @@ export class Match implements Modus {
     s.geld = klemme(s.geld + betrag, 0, sim.daten.regeln.geldMax);
   }
 
-  beiAus(sim: Simulation, opfer: Spieler, taeter: Spieler | null): void {
+  beiAus(sim: Simulation, opfer: Spieler, taeter: Spieler | null, waffe: number): void {
     if (opfer.hand === HAND_ANSCHLIESSEN || opfer.hand === HAND_ENTLADEN) this.einsatzEnde(sim, opfer, opfer.hand, false);
     opfer.hand = HAND_BEREIT;
     // Hauptwaffe (sonst Pistole), Zange und Überlader bleiben liegen, der Rest ist verloren.
@@ -371,8 +374,7 @@ export class Match implements Modus {
     this.leere(opfer);
     if (taeter === null || taeter === opfer) return;
     this.rundenAus[taeter.nr]!++;
-    const w = sim.ereignisse[sim.ereignisse.length - 1];
-    if (w?.art === 'aus' && w.waffe >= 0) this.gibGeld(sim, taeter, sim.daten.waffen[w.waffe]!.abschussGeld);
+    if (waffe >= 0) this.gibGeld(sim, taeter, sim.daten.waffen[waffe]!.abschussGeld);
   }
 
   // -------------------------------------------------------------- Überlader
@@ -529,6 +531,15 @@ export class Match implements Modus {
   /** `a` ist die Ware, `b` der Platz des beschenkten Mitspielers + 1 oder 0 für sich selbst. */
   aktion(sim: Simulation, s: Spieler, art: number, a: number, b: number): void {
     if (art === AM_KAUFEN) this.kaufe(sim, s, a, b === 0 ? s : sim.spieler[b - 1]);
+    else if (art === AM_FUNK) this.funke(sim, s, a);
+  }
+
+  /** Funkspruch eines Menschen. Wer ausgeschaltet ist, schweigt: Er sähe sonst mehr, als er wissen darf. */
+  private funke(sim: Simulation, s: Spieler, was: number): void {
+    if (!s.lebt || was > FUNK_WAFFE || this.phase === PH_ENDE || sim.takt < this.funkAb[s.nr]!) return;
+    this.funkAb[s.nr] = sim.takt + FUNK_PAUSE;
+    sim.melde({ art: 'funk', nr: s.nr, was, wert: 0 });
+    this.truppen[this.mannschaft(s)]!.funk(sim, s, was);
   }
 
   kaufe(sim: Simulation, s: Spieler, ware: number, fuer: Spieler | undefined): boolean {

@@ -17,7 +17,7 @@ Entscheidungen mit Begründung in [`ENTSCHEIDUNGEN.md`](ENTSCHEIDUNGEN.md).
 - [x] Binärprotokoll und `Raum`: Client und Simulation sprechen nur über Nachrichten
 - [x] Client: Web Worker, Vorhersage, Interpolation, Eingabe, Testszene
 - [x] Kartenlicht je Lampe vorberechnet (`npm run karten`), Oberflächen beim Laden gemalt
-- [ ] Server: Cloudflare Worker und Durable Object (geschrieben, noch nie gelaufen)
+- [x] Server: Cloudflare Worker und Durable Object, lokal mit `wrangler dev` und zehn künstlichen Spielern geprüft
 - [x] Tests: Determinismus, Protokoll, Haltung, Ballistik, Handhabung
 - [ ] Deploy per Push auf `main`, Testszene live (wartet auf die Verbindung von Repo und Worker im Cloudflare-Dashboard)
 
@@ -50,12 +50,14 @@ Entscheidungen mit Begründung in [`ENTSCHEIDUNGEN.md`](ENTSCHEIDUNGEN.md).
 **Fertig, wenn** höhere Stufen niedrigere klar schlagen und beide Seiten 42–58 % der Runden gewinnen.
 
 - [x] Wahrnehmung: Sicht, Gehör, Meldungen
-- [ ] Nebel, Blitz und Dunkelheit wirken auf Bots
+- [x] Dunkelheit wirkt auf Bots, über dasselbe Stromnetz wie im Bild
+- [ ] Nebel und Blitz wirken auf Bots (mit den Kapseln in Etappe 4)
 - [x] Zielen: Reaktionszeit, Nachziehen, Überschießen, Rückstoßkontrolle
-- [ ] Vier Stufen mit unterschiedlichem Verhalten
-- [ ] Teamspiel: Taktiken, Rollen, Ecken, Kapseln, Rotation, Überlader decken, Sparen und Kaufen
-- [ ] Funkrad-Kommandos
-- [ ] Auswertung Stufen gegeneinander und Seitenverteilung
+- [x] Vier Stufen mit unterschiedlichem Verhalten
+- [x] Teamspiel: Taktiken, Rollen (Träger, Vorhut, Vorfühler, Anker, Springer), Ecken, Rotation, Überlader decken, Sparen, Kaufen, Waffen für Mitspieler
+- [ ] Kapseln sinnvoll werfen (mit Etappe 4)
+- [x] Funkrad mit Antworten der Bots, dazu melden Bots gesichtete Gegner
+- [x] Auswertung: Höhere Stufe gewinnt je 12 von 12 Matches. Nullphase bei gleicher Stufe: 54, 54, 52, 45 % der Runden (Stufen 0 bis 3, je 20 bis 72 Matches). Nach Etappe 4 neu messen
 
 ## Etappe 4 – Arsenal
 
@@ -107,14 +109,13 @@ Entscheidungen mit Begründung in [`ENTSCHEIDUNGEN.md`](ENTSCHEIDUNGEN.md).
 
 ## Bekannte Fehler
 
-- Ungleiche Seiten: Bei gleicher Stufe gewinnt die Nullphase knapp 79 % der Runden (48 Matches). Ziel sind 42–58 %.
+- Joule, Bar und Kelvin gewinnen in Bot-Matches selten. Wer sie kauft, ist oft arm, aber auch die Werte müssen in Etappe 4 auf den Prüfstand.
 - Oberflächen (`client/src/bild/kartenbild.ts`): Muster wiederholen sich versetzt, Gitter zerfallen in der Ferne,
   an Kanten von Teilflächen springt am Boden die Helligkeit, im Schießstand sind schmale Streifen falsch hell.
 - Der Nahkampf meldet Luft und Wand gleich, deshalb klingt beides gleich.
-- Bots merken noch nicht, ob es an einer Stelle dunkel ist.
 
 ## Noch nie geprüft
 
 - Bildrate auf echter Hardware. Im Testbrowser rechnet die CPU das Bild, das sagt nichts.
 - Klang und Musik. Berechnet und eingebaut, aber von niemandem gehört.
-- Server und Durable Object, Live-Seite.
+- Die Live-Seite. Der Server läuft lokal, bei Cloudflare noch nicht.

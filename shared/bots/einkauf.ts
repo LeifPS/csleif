@@ -63,6 +63,19 @@ function waehle(daten: Daten, liste: readonly Wunsch[], team: number, geld: numb
   return da[da.length - 1]!.nr;
 }
 
+/** Womit ein Bot einem Mitspieler ohne Waffe aushilft: ein Gewehr, wenn das Geld reicht, sonst etwas Günstiges. -1 heißt, es reicht nicht. */
+export function waehleGeschenk(daten: Daten, team: number, geld: number, z: Zufall): number {
+  const nr = waehle(daten, VOLL, team, geld, z);
+  return nr >= 0 ? nr : waehle(daten, KNAPP, team, geld, z);
+}
+
+/** Was ein Bot für die eigene Ausrüstung zurückhält, solange er noch nicht eingekauft hat. */
+export function eigenbedarf(sim: Simulation, s: Spieler, linie: number): number {
+  if (linie < KAUF_KNAPP) return 0;
+  const waffe = s.prim !== KEINE_WAFFE ? 0 : linie === KAUF_VOLL ? 2900 : 1500;
+  return waffe + (s.ruestung < 60 ? sim.daten.regeln.preisWeste : 0);
+}
+
 /** Ein Bot kauft ein. Er benutzt dieselbe Kasse und dieselben Regeln wie ein Mensch. */
 export function kaufeEin(sim: Simulation, match: Match, s: Spieler, linie: number, vorliebe: number, praezision: boolean, z: Zufall): void {
   const d = sim.daten;

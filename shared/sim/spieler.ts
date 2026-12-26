@@ -204,7 +204,6 @@ export class Spieler {
 
 type FeldZugriff = Record<string, number | boolean>;
 
-const F32_FELDER: string[] = SPIELER_FELDER.filter((f) => f[1] === 'f32').map((f) => f[0]);
 const ALLE_FELDER: string[] = SPIELER_FELDER.map((f) => f[0]);
 
 export function kopiereSpieler(von: Spieler, nach: Spieler): void {
@@ -223,11 +222,39 @@ export function kopiereSpieler(von: Spieler, nach: Spieler): void {
  * und die Vorhersage des Clients weicht ohne echten Grund nie vom Server ab.
  */
 export function festigeSpieler(s: Spieler): void {
-  const a = s as unknown as Record<string, number>;
-  for (let i = 0; i < F32_FELDER.length; i++) {
-    const f = F32_FELDER[i]!;
-    a[f] = Math.fround(a[f]!);
-  }
+  // Ausgeschrieben, weil der Zugriff über Feldnamen ein Achtel der ganzen Rechenzeit kostete. Ein Test vergleicht mit SPIELER_FELDER.
+  s.laufenAb = Math.fround(s.laufenAb);
+  s.feuernAb = Math.fround(s.feuernAb);
+  s.x = Math.fround(s.x);
+  s.y = Math.fround(s.y);
+  s.z = Math.fround(s.z);
+  s.vx = Math.fround(s.vx);
+  s.vy = Math.fround(s.vy);
+  s.vz = Math.fround(s.vz);
+  s.vorX = Math.fround(s.vorX);
+  s.vorY = Math.fround(s.vorY);
+  s.vorZ = Math.fround(s.vorZ);
+  s.vorAuge = Math.fround(s.vorAuge);
+  s.gier = Math.fround(s.gier);
+  s.neigung = Math.fround(s.neigung);
+  s.vorGier = Math.fround(s.vorGier);
+  s.vorNeigung = Math.fround(s.vorNeigung);
+  s.duck = Math.fround(s.duck);
+  s.duckErmuedung = Math.fround(s.duckErmuedung);
+  s.sprungErmuedung = Math.fround(s.sprungErmuedung);
+  s.langsam = Math.fround(s.langsam);
+  s.landung = Math.fround(s.landung);
+  s.schrittWeg = Math.fround(s.schrittWeg);
+  s.gangPhase = Math.fround(s.gangPhase);
+  s.gangStaerke = Math.fround(s.gangStaerke);
+  s.handAb = Math.fround(s.handAb);
+  s.handBis = Math.fround(s.handBis);
+  s.naechsterSchuss = Math.fround(s.naechsterSchuss);
+  s.primSperre = Math.fround(s.primSperre);
+  s.letzterSchuss = Math.fround(s.letzterSchuss);
+  s.stufe = Math.fround(s.stufe);
+  s.hitze = Math.fround(s.hitze);
+  s.zoomAb = Math.fround(s.zoomAb);
 }
 
 export function koerperHoehe(s: Spieler, daten: Daten): number {
