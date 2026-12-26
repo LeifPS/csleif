@@ -571,7 +571,7 @@ export class Klient {
         g.vx = g.d.x;
         g.vy = g.d.y;
         g.vz = g.d.z;
-        rechneDing(g.d, this.welt!, this.daten.bewegung.schwerkraft);
+        rechneDing(g.d, this.welt!, this.daten);
         g.takt++;
       }
       if (g.d.ruht) {

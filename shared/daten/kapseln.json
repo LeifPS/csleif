@@ -1,7 +1,42 @@
-[
-  { "id": "nebel", "name": "Nebel", "preis": 300, "hoechstens": 1 },
-  { "id": "blitz", "name": "Blitz", "preis": 200, "hoechstens": 2 },
-  { "id": "splitter", "name": "Splitter", "preis": 300, "hoechstens": 1 },
-  { "id": "lichtbogen", "name": "Lichtbogen", "preis": 500, "hoechstens": 1 },
-  { "id": "stoerer", "name": "Störer", "preis": 200, "hoechstens": 1 }
-]
+{
+  "wurf": {
+    "ziehen": 0.4,
+    "halten": 0.12,
+    "abgabe": 0.1,
+    "danach": 0.36,
+    "weit": 17.5,
+    "kurz": 6.6,
+    "anheben": 9,
+    "mitnahme": 0.85,
+    "schwerkraft": 11,
+    "halb": 0.055
+  },
+  "arten": [
+    {
+      "id": "nebel", "name": "Nebel", "preis": 300, "hoechstens": 1, "abschussGeld": 300,
+      "federn": 0.36, "reibung": 0.6, "laengstens": 3.2,
+      "volumen": 98, "dauer": 15, "wachsen": 1.1, "schwinden": 2.5, "dichte": 3
+    },
+    {
+      "id": "blitz", "name": "Blitz", "preis": 200, "hoechstens": 2, "abschussGeld": 300,
+      "federn": 0.46, "reibung": 0.75, "zuender": 1.5,
+      "reichweite": 34, "voll": 2.1, "ausklang": 2.3
+    },
+    {
+      "id": "splitter", "name": "Splitter", "preis": 300, "hoechstens": 1, "abschussGeld": 300,
+      "federn": 0.4, "reibung": 0.72, "zuender": 1.7,
+      "schaden": 115, "radius": 7.5, "abfall": 1.25, "ruestung": 0.62, "glasRadius": 4
+    },
+    {
+      "id": "lichtbogen", "name": "Lichtbogen", "preis": 500, "hoechstens": 1, "abschussGeld": 300,
+      "federn": 0.3, "reibung": 0.5, "laengstens": 2.2,
+      "dauer": 7, "radius": 2.6, "leitung": 0.38, "zellen": 230, "schaden": 9, "schadenAlle": 0.25
+    },
+    {
+      "id": "stoerer", "name": "Störer", "preis": 200, "hoechstens": 1, "abschussGeld": 300,
+      "federn": 0.3, "reibung": 0.6, "laengstens": 2.2,
+      "dauer": 12, "radius": 8
+    }
+  ],
+  "teamAnteil": 0.35
+}

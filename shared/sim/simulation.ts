@@ -1,19 +1,22 @@
 import { neueDaten, type Daten, type WaffenDaten } from '../daten/daten.ts';
 import { PI, atan2 } from '../mathe/mathe.ts';
 import { Zufall } from '../mathe/zufall.ts';
-import { MASKE_KUGEL, neuerTreffer } from '../welt/kollision.ts';
+import { MASKE_KUGEL, MASKE_SICHT, neuerTreffer } from '../welt/kollision.ts';
 import { Welt } from '../welt/welt.ts';
 import type { Karte } from '../karten/karte.ts';
 import { KugelBahn, grundSchaden, kugelRichtung, schadenNachRuestung, verfolgeKugel, type Richtung, type SchadensErgebnis, type SchussAbgabe } from './ballistik.ts';
 import { kopiereBefehl, leererBefehl, type Befehl } from './befehl.ts';
 import { TAKT_RATE, bewege, neueFolgen, type BewegungsFolgen, type BewegungsUmgebung, type Nachbar } from './bewegung.ts';
-import { pruefeDing, rechneDing, type Ding } from './dinge.ts';
+import { D_KAPSEL, D_NEBEL, pruefeDing, rechneDing, type Ding } from './dinge.ts';
 import type { Ereignis } from './ereignisse.ts';
 import { ANZAHL_GELENKE, ZONE_KOPF, berechneHaltung, trefferZone, type KoerperTreffer } from './haltung.ts';
 import { blick, fuehreHaende, type HandUmgebung } from './handhabung.ts';
+import { KAPSEL_LICHTBOGEN, KAPSEL_NEBEL, KAPSEL_STOERER, KAPSEL_WURF, WAFFE_KAPSEL } from './kapselarten.ts';
+import { kapselAnteil, loese, loestAus, wurfStart, type Wurf } from './kapseln.ts';
 import { Pruefsumme } from './pruefsumme.ts';
-import { HAND_ANSCHLIESSEN, HAND_ENTLADEN, Spieler, augenHoehe, festigeSpieler, koerperHoehe, waffenTempo } from './spieler.ts';
+import { HAND_ANSCHLIESSEN, HAND_ENTLADEN, HAND_WURF_HALTEN, Spieler, augenHoehe, festigeSpieler, koerperHoehe, waffenTempo } from './spieler.ts';
 import { Verlauf, leereHaltung } from './verlauf.ts';
+import { Wirkungen } from './wirkungen.ts';
 import type { Schreiber } from '../netz/puffer.ts';
 
 /** Spielregeln eines Modus. Die Simulation selbst kennt nur Körper, Waffen und Treffer. */
@@ -95,6 +98,8 @@ export class Simulation {
   /** Lose Dinge in der Welt: abgelegte Waffen, Überlader, geworfene Kapseln. */
   readonly dinge: Ding[] = [];
   private dingNr = 1;
+  /** Nebel, Strom am Boden und gestörte Lampen. */
+  readonly wirkungen = new Wirkungen();
 
   private readonly nachbarn: Nachbar[] = [];
   private readonly bewegung: BewegungsUmgebung;
@@ -132,6 +137,10 @@ export class Simulation {
       handGeraeusch: (s, was) => {
         this.melde({ art: 'hand', nr: s.nr, x: s.x, y: s.y + 1.2, z: s.z, was, waffe: s.platz === 0 ? s.prim : s.platz === 1 ? s.sek : 0 });
       },
+      werfen: (s, kapsel, kurz) => {
+        wurfStart(s, kurz, this.welt, this.daten, wurf);
+        this.wirfKapsel(s, kapsel, wurf);
+      },
     };
     const m = this.modus;
     if (m.einsatz !== undefined) {
@@ -159,12 +168,34 @@ export class Simulation {
   neuesDing(d: Omit<Ding, 'nr' | 'ab' | 'rev' | 'ruht'>): Ding {
     const ding: Ding = { ...d, nr: this.dingNr++, ab: this.takt, rev: 1, ruht: false };
     this.dinge.push(ding);
+    if (d.art >= D_NEBEL) this.gleicheWirkungenAb();
     return ding;
   }
 
   entferneDing(d: Ding): void {
     const i = this.dinge.indexOf(d);
     if (i >= 0) this.dinge.splice(i, 1);
+    if (d.art >= D_NEBEL) this.gleicheWirkungenAb();
+  }
+
+  /** Neue Runde: Nichts liegt mehr herum, nichts wirkt nach. */
+  raeumeDinge(): void {
+    this.dinge.length = 0;
+    this.gleicheWirkungenAb();
+  }
+
+  private gleicheWirkungenAb(): void {
+    this.wirkungen.gleicheAb(this.dinge, this.welt, this.daten);
+  }
+
+  wirfKapsel(s: Spieler, kapsel: number, w: Wurf): Ding {
+    this.melde({ art: 'kapsel', nr: s.nr, kapsel, was: KAPSEL_WURF, x: w.x, y: w.y, z: w.z });
+    return this.neuesDing({ art: D_KAPSEL, wert: kapsel, mag: 0, res: 0, von: s.nr, ...w, gier: s.gier });
+  }
+
+  /** Freie Sicht von a nach b: keine Wand und nicht zu viel Nebel dazwischen. */
+  sichtFrei(ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+    return this.welt.streckeFrei(ax, ay, az, bx, by, bz, MASKE_SICHT) && !this.wirkungen.verdeckt(ax, ay, az, bx, by, bz, this.takt);
   }
 
   neuerSpieler(name: string, istBot: boolean): Spieler {
@@ -200,6 +231,8 @@ export class Simulation {
     s.leiter = -1;
     s.langsam = 0;
     s.landung = 0;
+    s.blindBis = 0;
+    s.blindWeg = 0;
     s.sprungErmuedung = 0;
     s.gangStaerke = 0;
     for (let i = 0; i < this.plaetze; i++) this.schadenVon[s.nr * this.plaetze + i] = 0;
@@ -232,15 +265,56 @@ export class Simulation {
       if (s.lebt) this.schrittSpieler(s, b);
     }
     this.loeseSchuesse();
-    for (const d of this.dinge) {
-      if (d.ruht) continue;
-      rechneDing(d, this.welt, this.daten.bewegung.schwerkraft);
-      if (d.ruht) d.rev++;
-    }
+    this.schrittDinge();
     this.modus.nachTakt(this);
     this.verlauf.zeichneAuf(this.takt, this.spieler);
     this.takt++;
     this.imTakt = false;
+  }
+
+  private schrittDinge(): void {
+    if (this.dinge.length === 0) return;
+    for (const d of [...this.dinge]) {
+      if (d.art >= D_NEBEL) {
+        const dauer = this.daten.kapseln.arten[d.wert as typeof KAPSEL_NEBEL | typeof KAPSEL_LICHTBOGEN | typeof KAPSEL_STOERER].dauer;
+        if (this.takt >= d.ab + dauer * TAKT_RATE) this.entferneDing(d);
+        continue;
+      }
+      if (d.ruht && d.art !== D_KAPSEL) continue;
+      const ruhte = d.ruht;
+      rechneDing(d, this.welt, this.daten);
+      if (d.ruht && !ruhte) d.rev++;
+      if (d.art === D_KAPSEL && loestAus(d, this.takt, this.daten)) loese(this, d);
+    }
+    this.verteileStrom();
+  }
+
+  /** Wer mit den Füßen im Lichtbogen steht, bekommt mehrmals je Sekunde einen Schlag. Die Weste hilft dagegen nicht. */
+  private verteileStrom(): void {
+    if (this.wirkungen.boegen.length === 0) return;
+    const b = this.daten.kapseln.arten[KAPSEL_LICHTBOGEN];
+    const alle = Math.max(1, Math.round(b.schadenAlle * TAKT_RATE));
+    for (const f of [...this.wirkungen.boegen]) {
+      if ((this.takt - f.ab) % alle !== 0) continue;
+      for (const s of this.spieler) {
+        if (!s.lebt || !f.trifft(s.x, s.y, s.z)) continue;
+        const lp = Math.max(1, Math.round(b.schaden * kapselAnteil(this, f.von, s)));
+        this.verletze(s, this.spieler[f.von] ?? null, lp, 0, 3, WAFFE_KAPSEL + KAPSEL_LICHTBOGEN, s.x, s.y + 0.15, s.z, false);
+      }
+    }
+  }
+
+  /** Alle Scheiben in der Nähe einer Explosion zerspringen. */
+  zerbrichGlasUm(x: number, y: number, z: number, radius: number): void {
+    for (const b of this.welt.fest.bloecke) {
+      if (b.glas < 0 || this.welt.kaputt[b.glas] !== 0) continue;
+      const mx = (b.form.min[0] + b.form.max[0]) / 2;
+      const my = (b.form.min[1] + b.form.max[1]) / 2;
+      const mz = (b.form.min[2] + b.form.max[2]) / 2;
+      if ((mx - x) * (mx - x) + (my - y) * (my - y) + (mz - z) * (mz - z) > radius * radius) continue;
+      this.welt.kaputt[b.glas] = 1;
+      this.melde({ art: 'glas', scheibe: b.glas, x: mx, y: my, z: mz });
+    }
   }
 
   private schrittSpieler(s: Spieler, b: Befehl): void {
@@ -383,10 +457,10 @@ export class Simulation {
     if (opfer.ruestung === 0) opfer.helm = false;
     opfer.langsam = 1;
     const tot = opfer.lp <= 0;
-    if (taeter !== null && taeter !== opfer) {
+    if (taeter !== null && taeter.team !== opfer.team) {
       const st = this.statistik[taeter.nr]!;
       st.schaden += echt;
-      st.treffer++;
+      if (waffe < WAFFE_KAPSEL) st.treffer++;
       if (zone === ZONE_KOPF) st.kopftreffer++;
       this.schadenVon[opfer.nr * this.plaetze + taeter.nr] = this.schadenVon[opfer.nr * this.plaetze + taeter.nr]! + echt;
     }
@@ -394,6 +468,8 @@ export class Simulation {
     if (!tot) return;
     opfer.lebt = false;
     opfer.zoom = 0;
+    // Eine entsicherte Kapsel fällt dem Getroffenen aus der Hand und geht trotzdem los.
+    if (opfer.hand === HAND_WURF_HALTEN) this.wirfKapsel(opfer, opfer.kapselWahl, { x: opfer.x, y: Math.fround(opfer.y + 0.9), z: opfer.z, vx: opfer.vx, vy: 0, vz: opfer.vz });
     this.statistik[opfer.nr]!.tode++;
     let helfer = -1;
     let meist = 40;
@@ -406,7 +482,7 @@ export class Simulation {
       }
     }
     if (helfer >= 0) this.statistik[helfer]!.hilfen++;
-    if (taeter !== null && taeter !== opfer) this.statistik[taeter.nr]!.aus++;
+    if (taeter !== null && taeter.team !== opfer.team) this.statistik[taeter.nr]!.aus++;
     // Stoßrichtung als Gier: weg vom Täter, sonst nach hinten.
     const stoss = taeter !== null && taeter !== opfer ? atan2(-(opfer.x - taeter.x), -(opfer.z - taeter.z)) : opfer.gier + PI;
     this.melde({ art: 'aus', opfer: opfer.nr, taeter: taeter === null ? -1 : taeter.nr, helfer, waffe, kopf: zone === ZONE_KOPF, durchWand, x: opfer.x, y: opfer.y, z: opfer.z, gier: opfer.gier, stoss });
@@ -459,6 +535,7 @@ const koerperTreffer: KoerperTreffer = { t: -1, zone: -1 };
 const schaden: SchadensErgebnis = { lp: 0, ruestung: 0 };
 const wandTreffer = neuerTreffer();
 const treffer: { s: Spieler; t: number; zone: number }[] = [];
+const wurf: Wurf = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
 const gelenkListe: Float64Array[] = [];
 function gelenkPuffer(i: number): Float64Array {
   while (gelenkListe.length <= i) gelenkListe.push(new Float64Array(ANZAHL_GELENKE * 3));

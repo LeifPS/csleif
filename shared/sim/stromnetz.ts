@@ -23,6 +23,37 @@ export interface Strom {
   bis: number;
 }
 
+/** Ein Störer hat gezündet: Lampen im Umkreis sind eine Zeit lang aus. */
+export interface Stoerung {
+  nr: number;
+  x: number;
+  y: number;
+  z: number;
+  radius: number;
+  ab: number;
+  bis: number;
+}
+
+/** Bruchteil der Leistung, den Störer einer Lampe lassen. Notlicht brennt aus dem Akku weiter. */
+export function stoerFaktor(stoerungen: readonly Stoerung[], takt: number, nr: number, l: Pick<Lampe, 'pos' | 'notlicht'>): number {
+  if (stoerungen.length === 0 || l.notlicht) return 1;
+  let f = 1;
+  for (const s of stoerungen) {
+    const dx = l.pos[0] - s.x;
+    const dy = l.pos[1] - s.y;
+    const dz = l.pos[2] - s.z;
+    if (dx * dx + dy * dy + dz * dz > s.radius * s.radius) continue;
+    const an = (takt - s.ab) / TAKT_RATE;
+    const rest = (s.bis - takt) / TAKT_RATE;
+    if (an < 0 || rest <= 0) continue;
+    if (an < 0.35) f *= streu01(nr, Math.floor(an * 26), 4) < 0.5 ? 0.15 : 0.9 - an * 2;
+    // Am Ende springen die Lampen eine nach der anderen flackernd wieder an.
+    else if (rest < 0.7 && streu01(nr, Math.floor(rest * 18), 5) < 0.75 - rest) f *= 0.8;
+    else f = 0;
+  }
+  return f;
+}
+
 export function neuerStrom(): Strom {
   return { art: STROM_RUHIG, x: 0, y: 0, z: 0, ab: 0, bis: 0 };
 }

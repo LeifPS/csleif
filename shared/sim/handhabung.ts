@@ -2,9 +2,9 @@ import { KEINE_WAFFE, ZANGE, type Daten, type WaffenDaten } from '../daten/daten
 import { GRAD, cos, exp, hoch, klemme, mix, sin, winkelDiff } from '../mathe/mathe.ts';
 import { streuwert } from '../mathe/zufall.ts';
 import type { SchussAbgabe } from './ballistik.ts';
-import { PLATZ_NAHKAMPF, PLATZ_PRIMAER, PLATZ_SEKUNDAER, PLATZ_UEBERLADER, T_ABLEGEN, T_BENUTZEN, T_FEUER, T_NACHLADEN, T_ZWEIT, type Befehl } from './befehl.ts';
+import { PLATZ_KAPSEL, PLATZ_NAHKAMPF, PLATZ_PRIMAER, PLATZ_SEKUNDAER, PLATZ_UEBERLADER, T_ABLEGEN, T_BENUTZEN, T_FEUER, T_NACHLADEN, T_ZWEIT, type Befehl } from './befehl.ts';
 import { TAKT, TAKT_RATE } from './bewegung.ts';
-import { HAND_ANSCHLIESSEN, HAND_BEREIT, HAND_ENTLADEN, HAND_NACHLADEN, HAND_PATRONEN, HAND_ZIEHEN, aktiveWaffe, aktiveWaffenDaten, augenHoehe, waffenTempo, type Spieler } from './spieler.ts';
+import { ANZAHL_KAPSELARTEN, HAND_ANSCHLIESSEN, HAND_BEREIT, HAND_ENTLADEN, HAND_NACHLADEN, HAND_PATRONEN, HAND_WURF, HAND_WURF_HALTEN, HAND_ZIEHEN, aktiveWaffe, aktiveWaffenDaten, augenHoehe, kapselSumme, kapselZahl, setzeKapselZahl, waffenTempo, type Spieler } from './spieler.ts';
 
 /** Geräusche der Hände, die auch andere hören können. */
 export const HG_ZIEHEN = 0;
@@ -16,6 +16,8 @@ export const HG_PATRONE = 5;
 export const HG_ZOOM = 6;
 export const HG_ABLEGEN = 7;
 export const HG_AUFHEBEN = 8;
+/** Kapsel entsichert. */
+export const HG_ENTSICHERN = 9;
 
 export interface HandUmgebung {
   daten: Daten;
@@ -26,6 +28,8 @@ export interface HandUmgebung {
   schuss(s: Spieler, w: WaffenDaten, abgabe: SchussAbgabe): void;
   nahkampf(s: Spieler, w: WaffenDaten, abgabe: SchussAbgabe): void;
   handGeraeusch(s: Spieler, art: number): void;
+  /** Eine Kapsel verlässt die Hand. */
+  werfen?(s: Spieler, kapsel: number, kurz: boolean): void;
   /** Kann der Spieler hier und jetzt anschließen oder entladen? Antwort ist HAND_ANSCHLIESSEN, HAND_ENTLADEN oder 0. */
   einsatz?(s: Spieler): number;
   einsatzBeginn?(s: Spieler, art: number): void;
@@ -78,17 +82,43 @@ export function platzBelegt(s: Spieler, platz: number): boolean {
   if (platz === PLATZ_PRIMAER) return s.prim !== KEINE_WAFFE;
   if (platz === PLATZ_SEKUNDAER) return s.sek !== KEINE_WAFFE;
   if (platz === PLATZ_UEBERLADER) return s.ueberlader;
+  if (platz === PLATZ_KAPSEL) return kapselSumme(s) > 0;
   return platz === PLATZ_NAHKAMPF;
 }
 
 /** Wechselt die Waffe. Laufendes Nachladen bricht ab. */
 export function wechsle(s: Spieler, platz: number, u: Pick<HandUmgebung, 'daten' | 'takt' | 'handGeraeusch'>): void {
-  if (platz === s.platz || !platzBelegt(s, platz)) return;
+  if (platz === s.platz || !platzBelegt(s, platz) || wirftGerade(s)) return;
+  if (platz === PLATZ_KAPSEL) s.kapselWahl = naechsteKapsel(s, s.kapselWahl);
   if (s.platz === PLATZ_PRIMAER) s.primSperre = s.naechsterSchuss;
   s.naechsterSchuss = platz === PLATZ_PRIMAER ? s.primSperre : 0;
   s.vorPlatz = s.platz;
   s.platz = platz;
   zieheWaffe(s, u);
+}
+
+/** Der Arm schwingt schon, die Kapsel ist aber noch in der Hand. */
+const wirftGerade = (s: Spieler): boolean => s.hand === HAND_WURF && !s.magazinDrin;
+
+/** Die erste vorhandene Kapselart ab `ab`. */
+function naechsteKapsel(s: Spieler, ab: number): number {
+  for (let i = 0; i < ANZAHL_KAPSELARTEN; i++) {
+    const art = (ab + i) % ANZAHL_KAPSELARTEN;
+    if (kapselZahl(s, art) > 0) return art;
+  }
+  return ab;
+}
+
+/** Nimmt eine bestimmte Kapsel zur Hand. */
+function waehleKapsel(s: Spieler, art: number, u: HandUmgebung): void {
+  if (art >= ANZAHL_KAPSELARTEN || kapselZahl(s, art) === 0 || wirftGerade(s)) return;
+  if (s.platz !== PLATZ_KAPSEL) {
+    s.kapselWahl = art;
+    wechsle(s, PLATZ_KAPSEL, u);
+  } else if (s.kapselWahl !== art) {
+    s.kapselWahl = art;
+    zieheWaffe(s, u);
+  }
 }
 
 /** Nimmt die beste Waffe zur Hand, etwa nachdem die bisherige weg ist. */
@@ -110,7 +140,7 @@ export function einsatzDauer(s: Spieler, art: number, daten: Daten): number {
 function fuehreEinsatz(s: Spieler, b: Befehl, u: HandUmgebung): boolean {
   const will = (b.tasten & T_BENUTZEN) !== 0 || (s.platz === PLATZ_UEBERLADER && (b.tasten & T_FEUER) !== 0);
   const laeuft = s.hand === HAND_ANSCHLIESSEN || s.hand === HAND_ENTLADEN;
-  if (!laeuft && !will) return false;
+  if (!laeuft && (!will || wirftGerade(s))) return false;
   const art = u.einsatz?.(s) ?? 0;
   if (!laeuft) {
     if (art === 0 || !s.amBoden || u.takt < s.feuernAb) return false;
@@ -146,7 +176,7 @@ export function zieheWaffe(s: Spieler, u: Pick<HandUmgebung, 'daten' | 'takt' | 
   const w = aktiveWaffenDaten(s, u.daten);
   s.hand = HAND_ZIEHEN;
   s.handAb = u.takt;
-  s.handBis = u.takt + (w === null ? 0.5 : w.ziehen) * TAKT_RATE;
+  s.handBis = u.takt + (w !== null ? w.ziehen : s.platz === PLATZ_KAPSEL ? u.daten.kapseln.wurf.ziehen : 0.5) * TAKT_RATE;
   s.magazinDrin = false;
   s.zoom = 0;
   s.stufe = 0;
@@ -322,13 +352,16 @@ export function fuehreHaende(s: Spieler, b: Befehl, u: HandUmgebung): void {
   }
   if (benutzt) u.benutzen?.(s);
   if (legtAb) legeAb(s, u);
-  if (b.platz > 0) wechsle(s, b.platz - 1, u);
+  if (b.kapsel > 0) waehleKapsel(s, b.kapsel - 1, u);
+  else if (b.platz - 1 === PLATZ_KAPSEL && s.platz === PLATZ_KAPSEL) waehleKapsel(s, naechsteKapsel(s, s.kapselWahl + 1), u);
+  else if (b.platz > 0) wechsle(s, b.platz - 1, u);
   const w = aktiveWaffenDaten(s, u.daten);
   fuehreHandWeiter(s, w, u);
 
   const zweit = (b.tasten & T_ZWEIT) !== 0;
   const feuer = (b.tasten & T_FEUER) !== 0;
   if (w === null) {
+    if (s.platz === PLATZ_KAPSEL) fuehreWurf(s, b, feuer, zweit, u);
     s.zweitTaste = zweit;
     s.feuerTaste = feuer;
     return;
@@ -346,6 +379,39 @@ export function fuehreHaende(s: Spieler, b: Befehl, u: HandUmgebung): void {
   erhole(s, w, u.takt);
   if (u.takt >= s.feuernAb) feuere(s, w, b, feuer, u);
   s.feuerTaste = feuer;
+}
+
+/** Kapsel entsichern, halten und beim Loslassen werfen: mit der Feuertaste weit, mit der zweiten kurz. */
+function fuehreWurf(s: Spieler, b: Befehl, feuer: boolean, zweit: boolean, u: HandUmgebung): void {
+  const w = u.daten.kapseln.wurf;
+  if (s.hand === HAND_BEREIT) {
+    if (u.takt < s.feuernAb || !(feuer || zweit || b.klick) || kapselZahl(s, s.kapselWahl) === 0) return;
+    s.hand = HAND_WURF_HALTEN;
+    s.handAb = u.takt;
+    s.handBis = u.takt + w.halten * TAKT_RATE;
+    s.wurfKurz = zweit && !feuer;
+    u.handGeraeusch(s, HG_ENTSICHERN);
+  } else if (s.hand === HAND_WURF_HALTEN) {
+    if (feuer !== zweit) s.wurfKurz = zweit;
+    if (feuer || zweit || u.takt + 1 < s.handBis) return;
+    s.hand = HAND_WURF;
+    s.handAb = u.takt;
+    s.handBis = u.takt + w.danach * TAKT_RATE;
+    s.magazinDrin = false;
+  } else if (s.hand === HAND_WURF) {
+    if (!s.magazinDrin && u.takt + 1 >= s.handAb + w.abgabe * TAKT_RATE) {
+      setzeKapselZahl(s, s.kapselWahl, kapselZahl(s, s.kapselWahl) - 1);
+      s.magazinDrin = true;
+      u.werfen?.(s, s.kapselWahl, s.wurfKurz);
+    }
+    if (u.takt + 1 < s.handBis) return;
+    // Danach kommt die Waffe von vorher zurück.
+    if (s.vorPlatz !== PLATZ_KAPSEL && s.vorPlatz !== PLATZ_UEBERLADER && platzBelegt(s, s.vorPlatz)) {
+      s.hand = HAND_BEREIT;
+      wechsle(s, s.vorPlatz, u);
+      s.vorPlatz = s.platz === PLATZ_PRIMAER && s.sek !== KEINE_WAFFE ? PLATZ_SEKUNDAER : PLATZ_NAHKAMPF;
+    } else zieheBeste(s, u);
+  }
 }
 
 function feuere(s: Spieler, w: WaffenDaten, b: Befehl, gehalten: boolean, u: HandUmgebung): void {

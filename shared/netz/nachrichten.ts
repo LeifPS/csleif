@@ -1,11 +1,11 @@
 import { klemme, winkelNorm, TAU } from '../mathe/mathe.ts';
 import type { Befehl } from '../sim/befehl.ts';
 import type { HaltungsZustand } from '../sim/haltung.ts';
-import { HAND_BEREIT, SPIELER_FELDER, aktiveWaffe, type Spieler } from '../sim/spieler.ts';
+import { HAND_BEREIT, SPIELER_FELDER, inDerHand, type Spieler } from '../sim/spieler.ts';
 import { NachrichtenFehler, type Leser, type Schreiber } from './puffer.ts';
 
 /** Erhöhen, sobald sich irgendein Format ändert. Alte Clients bekommen dann eine klare Meldung statt Datensalat. */
-export const PROTOKOLL = 3;
+export const PROTOKOLL = 4;
 
 /** Vom Client zum Raum. */
 export const C_HALLO = 1;
@@ -219,7 +219,7 @@ export function schreibeAnderen(w: Schreiber, s: Spieler, takt: number): void {
   w.u8(Math.round(s.duck * 255));
   w.u8(Math.round((s.gangPhase / TAU) * 256) & 255);
   w.u8(Math.round(klemme(s.gangStaerke, 0, 1) * 255));
-  w.u8(aktiveWaffe(s));
+  w.u8(inDerHand(s));
   w.u8(s.hand);
   w.u8(s.hand === HAND_BEREIT ? 0 : Math.round(klemme((takt + 1 - s.handAb) / Math.max(1, s.handBis - s.handAb), 0, 1) * 255));
 }

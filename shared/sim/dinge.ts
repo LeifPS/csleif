@@ -1,4 +1,5 @@
 import type { Schreiber, Leser } from '../netz/puffer.ts';
+import type { Daten } from '../daten/daten.ts';
 import { MASKE_KAPSEL, neuerTreffer } from '../welt/kollision.ts';
 import type { Welt } from '../welt/welt.ts';
 import { TAKT } from './bewegung.ts';
@@ -10,6 +11,12 @@ export const D_ZANGE = 1;
 export const D_UEBERLADER = 2;
 /** Angeschlossener Überlader. Liegt fest, bis er hochgeht oder entladen ist. */
 export const D_SCHARF = 3;
+/** Geworfene Kapsel vor dem Auslösen, `wert` ist ihre Art. */
+export const D_KAPSEL = 4;
+/** Laufende Wirkungen. Ihr Ort und ihr Takt `ab` genügen, um sie überall gleich auszurechnen. */
+export const D_NEBEL = 5;
+export const D_BOGEN = 6;
+export const D_STOERUNG = 7;
 
 /**
  * Ein Ding wird nur bei Änderungen übertragen (`rev`). Seine Bahn rechnen Raum und Client getrennt, aber gleich.
@@ -17,7 +24,7 @@ export const D_SCHARF = 3;
 export interface Ding {
   nr: number;
   art: number;
-  /** Nummer der Waffe, sonst 0. */
+  /** Nummer der Waffe oder Art der Kapsel, sonst 0. */
   wert: number;
   mag: number;
   res: number;
@@ -37,13 +44,24 @@ export interface Ding {
   rev: number;
 }
 
-const HALB = 0.11;
+const HALB_DING = 0.11;
 const t = neuerTreffer();
 
-/** Ein Takt Flug: Schwerkraft, Abprallen, Liegenbleiben. Verändert nichts außer dem Ding selbst. */
-export function rechneDing(d: Ding, welt: Welt, schwerkraft: number): void {
+/** Was beim letzten `rechneDing` getroffen wurde. `wucht` ist das Tempo gegen die Fläche, 0 heißt: nichts. */
+export const aufprall = { wucht: 0, ny: 0, material: 0 };
+
+/**
+ * Ein Takt Flug: Schwerkraft, Abprallen, Liegenbleiben. Verändert nichts außer dem Ding selbst; was es traf, steht danach in `aufprall`.
+ */
+export function rechneDing(d: Ding, welt: Welt, daten: Daten): void {
+  aufprall.wucht = 0;
+  aufprall.ny = 0;
   if (d.ruht) return;
-  d.vy -= schwerkraft * TAKT;
+  const kapsel = d.art === D_KAPSEL ? daten.kapseln.arten[d.wert]! : null;
+  const HALB = kapsel === null ? HALB_DING : daten.kapseln.wurf.halb;
+  const federn = kapsel === null ? 0.28 : kapsel.federn;
+  const reibung = kapsel === null ? 0.72 : kapsel.reibung;
+  d.vy -= (kapsel === null ? daten.bewegung.schwerkraft : daten.kapseln.wurf.schwerkraft) * TAKT;
   let rest = TAKT;
   for (let stoss = 0; stoss < 3 && rest > 0; stoss++) {
     const ex = d.x + d.vx * rest;
@@ -60,13 +78,17 @@ export function rechneDing(d: Ding, welt: Welt, schwerkraft: number): void {
     if (t.anteil === 1) break;
     rest *= 1 - t.anteil;
     const hinein = d.vx * t.nx + d.vy * t.ny + d.vz * t.nz;
-    const federn = 0.28;
+    if (-hinein > aufprall.wucht) {
+      aufprall.wucht = -hinein;
+      aufprall.ny = t.ny;
+      aufprall.material = welt.block(t.block, t.koerper).material;
+    } else if (t.ny > aufprall.ny) aufprall.ny = t.ny;
     d.vx -= t.nx * hinein * (1 + federn);
     d.vy -= t.ny * hinein * (1 + federn);
     d.vz -= t.nz * hinein * (1 + federn);
     if (t.ny > 0.7) {
-      d.vx *= 0.72;
-      d.vz *= 0.72;
+      d.vx *= reibung;
+      d.vz *= reibung;
       if (d.vy < 1 && d.vx * d.vx + d.vz * d.vz < 0.2) {
         d.vx = 0;
         d.vy = 0;

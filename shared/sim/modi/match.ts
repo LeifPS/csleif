@@ -8,13 +8,14 @@ import { D_SCHARF, D_UEBERLADER, D_WAFFE, D_ZANGE, type Ding } from '../dinge.ts
 import { PH_ENDE, PH_KAUF, PH_NACHSPIEL, PH_RUNDE, PH_SCHARF, einsatzArt, knotenBei } from '../einsatz.ts';
 import { EINSATZ_ABBRUCH, EINSATZ_ANGESCHLOSSEN, EINSATZ_ANSCHLIESSEN, EINSATZ_ENTLADEN, EINSATZ_ENTLADEN_FERTIG } from '../ereignisse.ts';
 import { HG_ABLEGEN, HG_AUFHEBEN, gibWaffe, wechsle, zieheBeste, zieheWaffe } from '../handhabung.ts';
-import { WARE_HELM, WARE_WESTE, WARE_ZANGE, ausruestungsWert, pruefeKauf } from '../kauf.ts';
+import { WARE_HELM, WARE_KAPSEL, WARE_WESTE, WARE_ZANGE, ausruestungsWert, pruefeKauf } from '../kauf.ts';
+import { WAFFE_KAPSEL } from '../kapselarten.ts';
 import type { Pruefsumme } from '../pruefsumme.ts';
 import type { Welt } from '../../welt/welt.ts';
 import type { Modus, Simulation } from '../simulation.ts';
 import { AM_FUNK, FUNK_PAUSE, FUNK_WAFFE } from '../funk.ts';
 import { STROM_AUS, STROM_HELL, STROM_RUHIG, STROM_UEBERLADEN, neuerStrom, type Strom } from '../stromnetz.ts';
-import { HAND_ANSCHLIESSEN, HAND_BEREIT, HAND_ENTLADEN, TEAM_NETZWACHT, TEAM_NULLPHASE, type Spieler } from '../spieler.ts';
+import { HAND_ANSCHLIESSEN, HAND_BEREIT, HAND_ENTLADEN, TEAM_NETZWACHT, TEAM_NULLPHASE, kapselZahl, setzeKapselZahl, type Spieler } from '../spieler.ts';
 
 /** Aktionen im Match. */
 export const AM_KAUFEN = 10;
@@ -172,8 +173,8 @@ export class Match implements Modus {
     this.entlader = -1;
     this.bester = -1;
     this.fertigerEinsatz = 0;
-    sim.dinge.length = 0;
     sim.welt.kaputt.fill(0);
+    sim.raeumeDinge();
 
     for (const team of [TEAM_NULLPHASE, TEAM_NETZWACHT]) {
       const starts = sim.zufall.mische(sim.karte.starts.filter((p) => p.team === team));
@@ -372,9 +373,10 @@ export class Match implements Modus {
     if (opfer.entladezange) this.wirf(sim, opfer, D_ZANGE, 0, 0, 0, 1.1);
     if (opfer.ueberlader) this.wirf(sim, opfer, D_UEBERLADER, 0, 0, 0, 0.8);
     this.leere(opfer);
-    if (taeter === null || taeter === opfer) return;
+    if (taeter === null || taeter.team === opfer.team) return;
     this.rundenAus[taeter.nr]!++;
-    if (waffe >= 0) this.gibGeld(sim, taeter, sim.daten.waffen[waffe]!.abschussGeld);
+    if (waffe >= WAFFE_KAPSEL) this.gibGeld(sim, taeter, sim.daten.kapseln.arten[waffe - WAFFE_KAPSEL]!.abschussGeld);
+    else if (waffe >= 0) this.gibGeld(sim, taeter, sim.daten.waffen[waffe]!.abschussGeld);
   }
 
   // -------------------------------------------------------------- Überlader
@@ -567,6 +569,8 @@ export class Match implements Modus {
       s.helm = true;
     } else if (ware === WARE_ZANGE) {
       s.entladezange = true;
+    } else if (ware >= WARE_KAPSEL) {
+      setzeKapselZahl(s, ware - WARE_KAPSEL, kapselZahl(s, ware - WARE_KAPSEL) + 1);
     }
     return true;
   }

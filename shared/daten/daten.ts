@@ -9,7 +9,78 @@ import waffenJson from './waffen.json' with { type: 'json' };
 export type BewegungsDaten = typeof bewegungJson;
 /** Zeiten in s, Preise und Löhne in Watt. */
 export type RegelDaten = typeof regelnJson;
-export type KapselDaten = (typeof kapselnJson)[number];
+/** Was alle Kapseln haben. */
+export interface KapselGrund {
+  id: string;
+  name: string;
+  preis: number;
+  hoechstens: number;
+  abschussGeld: number;
+  /** Anteil des Tempos, der beim Abprallen bleibt, und Reibung am Boden je Aufsetzer. */
+  federn: number;
+  reibung: number;
+}
+export interface NebelDaten extends KapselGrund {
+  /** Löst spätestens nach so vielen Sekunden aus, sonst sobald sie liegt. */
+  laengstens: number;
+  /** Rauminhalt in m³. */
+  volumen: number;
+  dauer: number;
+  wachsen: number;
+  schwinden: number;
+  /** Optische Tiefe je m im vollen Nebel. */
+  dichte: number;
+}
+export interface BlitzDaten extends KapselGrund {
+  zuender: number;
+  reichweite: number;
+  /** Sekunden völlig blind und danach bis zur klaren Sicht, wenn man aus der Nähe hineinschaut. */
+  voll: number;
+  ausklang: number;
+}
+export interface SplitterDaten extends KapselGrund {
+  zuender: number;
+  schaden: number;
+  radius: number;
+  abfall: number;
+  ruestung: number;
+  glasRadius: number;
+}
+export interface BogenDaten extends KapselGrund {
+  laengstens: number;
+  dauer: number;
+  /** Reichweite über den Boden in m und wie viel davon ein Meter Metall kostet. */
+  radius: number;
+  leitung: number;
+  zellen: number;
+  schaden: number;
+  schadenAlle: number;
+}
+export interface StoererDaten extends KapselGrund {
+  laengstens: number;
+  dauer: number;
+  radius: number;
+}
+export interface WurfDaten {
+  ziehen: number;
+  halten: number;
+  abgabe: number;
+  danach: number;
+  weit: number;
+  kurz: number;
+  /** Grad, um die über die Blickrichtung hinaus geworfen wird, wenn man geradeaus schaut. */
+  anheben: number;
+  /** Anteil des eigenen Tempos, den die Kapsel mitnimmt. */
+  mitnahme: number;
+  schwerkraft: number;
+  halb: number;
+}
+export interface KapselnDaten {
+  wurf: WurfDaten;
+  arten: [NebelDaten, BlitzDaten, SplitterDaten, BogenDaten, StoererDaten];
+  /** Anteil des Schadens, den das eigene Team abbekommt. */
+  teamAnteil: number;
+}
 
 export interface MaterialDaten {
   id: string;
@@ -118,7 +189,7 @@ export interface Daten {
   treffer: TrefferDaten;
   waffen: WaffenDaten[];
   regeln: RegelDaten;
-  kapseln: KapselDaten[];
+  kapseln: KapselnDaten;
 }
 
 const VORLAGE: Daten = {
@@ -127,7 +198,7 @@ const VORLAGE: Daten = {
   treffer: trefferJson,
   waffen: waffenJson as unknown as WaffenDaten[],
   regeln: regelnJson,
-  kapseln: kapselnJson,
+  kapseln: kapselnJson as unknown as KapselnDaten,
 };
 
 /** Frische, veränderbare Kopie aller Spielwerte. Das Entwickler-Panel verstellt nur seine eigene Kopie. */

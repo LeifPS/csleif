@@ -30,6 +30,8 @@ export type Ereignis =
   | { art: 'einsatz'; nr: number; was: number; x: number; y: number; z: number }
   /** Funkspruch, nur für das eigene Team: siehe FUNK_*. */
   | { art: 'funk'; nr: number; was: number; wert: number }
+  /** Eine Kapsel wurde geworfen oder löst aus: siehe KAPSEL_WURF und KAPSEL_LOEST_AUS. */
+  | { art: 'kapsel'; nr: number; kapsel: number; was: number; x: number; y: number; z: number }
   /** Der Überlader ist hochgegangen. */
   | { art: 'hoch'; x: number; y: number; z: number };
 

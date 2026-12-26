@@ -1,12 +1,15 @@
 import { KEINE_WAFFE, type Daten } from '../daten/daten.ts';
-import { TEAM_NETZWACHT, TEAM_NULLPHASE, type Spieler } from './spieler.ts';
+import { TEAM_NETZWACHT, TEAM_NULLPHASE, kapselSumme, kapselZahl, type Spieler } from './spieler.ts';
 
 /** Waren im Kaufmenü: 0..63 sind Waffennummern, darüber die Ausrüstung. */
 export const WARE_WESTE = 64;
 export const WARE_HELM = 65;
 export const WARE_ZANGE = 66;
+/** Kapseln: `WARE_KAPSEL + Art`. */
+export const WARE_KAPSEL = 80;
 
-export type KaufGrund = 'ok' | 'geld' | 'seite' | 'hat' | 'unbekannt';
+/** `voll` heißt: Die Taschen für Kapseln sind voll. */
+export type KaufGrund = 'ok' | 'geld' | 'seite' | 'hat' | 'voll' | 'unbekannt';
 
 export interface Angebot {
   preis: number;
@@ -14,7 +17,7 @@ export interface Angebot {
 }
 
 /** Was von einem Spieler für den Einkauf zählt. Der Client füllt es auch für Mitspieler. */
-export type Kunde = Pick<Spieler, 'team' | 'prim' | 'sek' | 'ruestung' | 'helm' | 'entladezange'>;
+export type Kunde = Pick<Spieler, 'team' | 'prim' | 'sek' | 'ruestung' | 'helm' | 'entladezange' | 'kapsel0' | 'kapsel1' | 'kapsel2' | 'kapsel3' | 'kapsel4'>;
 
 export function darfSeite(seite: string, team: number): boolean {
   return seite === 'beide' || (seite === 'nullphase' && team === TEAM_NULLPHASE) || (seite === 'netzwacht' && team === TEAM_NETZWACHT);
@@ -43,6 +46,11 @@ export function pruefeKauf(k: Kunde, geld: number, ware: number, daten: Daten): 
     preis = r.preisZange;
     if (k.team !== TEAM_NETZWACHT) grund = 'seite';
     else if (k.entladezange) grund = 'hat';
+  } else if (ware >= WARE_KAPSEL && ware < WARE_KAPSEL + daten.kapseln.arten.length) {
+    const art = daten.kapseln.arten[ware - WARE_KAPSEL]!;
+    preis = art.preis;
+    if (kapselZahl(k, ware - WARE_KAPSEL) >= art.hoechstens) grund = 'hat';
+    else if (kapselSumme(k) >= r.kapselnMax) grund = 'voll';
   } else {
     return { preis: 0, grund: 'unbekannt' };
   }
@@ -57,5 +65,6 @@ export function ausruestungsWert(s: Spieler, daten: Daten): number {
   if (s.sek !== KEINE_WAFFE) w += daten.waffen[s.sek]!.preis;
   if (s.ruestung > 0) w += s.helm ? daten.regeln.preisWesteHelm : daten.regeln.preisWeste;
   if (s.entladezange) w += daten.regeln.preisZange;
+  for (let i = 0; i < daten.kapseln.arten.length; i++) w += kapselZahl(s, i) * daten.kapseln.arten[i]!.preis;
   return w;
 }

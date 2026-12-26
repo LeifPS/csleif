@@ -1,6 +1,7 @@
 import { KEINE_WAFFE, ZANGE, type Daten, type WaffenDaten } from '../daten/daten.ts';
 import { klemme, mix } from '../mathe/mathe.ts';
-import { PLATZ_NAHKAMPF, PLATZ_PRIMAER, PLATZ_SEKUNDAER } from './befehl.ts';
+import { PLATZ_KAPSEL, PLATZ_NAHKAMPF, PLATZ_PRIMAER, PLATZ_SEKUNDAER } from './befehl.ts';
+import { WAFFE_KAPSEL } from './kapselarten.ts';
 
 export const TEAM_KEINS = 0;
 export const TEAM_NULLPHASE = 1;
@@ -88,6 +89,8 @@ export const SPIELER_FELDER = [
   ['naechsterSchuss', 'f32'],
   ['primSperre', 'f32'],
   ['letzterSchuss', 'f32'],
+  ['blindBis', 'f32'],
+  ['blindWeg', 'f32'],
   ['stufe', 'f32'],
   ['hitze', 'f32'],
   ['salveRest', 'u8'],
@@ -182,6 +185,9 @@ export class Spieler {
   /** `naechsterSchuss` der weggesteckten Hauptwaffe. Kurz zur Pistole und zurück verkürzt ihre Pause nicht. */
   primSperre = 0;
   letzterSchuss = -1000;
+  /** Bis zu diesem Takt sieht der Spieler nach einem Blitz gar nichts, danach bis `blindWeg` immer mehr. */
+  blindBis = 0;
+  blindWeg = 0;
   /** Position im Rückstoßmuster (0 = erster Schuss). */
   stufe = 0;
   /** Aufgelaufene Streuung aus Dauerfeuer in Grad. */
@@ -252,6 +258,8 @@ export function festigeSpieler(s: Spieler): void {
   s.naechsterSchuss = Math.fround(s.naechsterSchuss);
   s.primSperre = Math.fround(s.primSperre);
   s.letzterSchuss = Math.fround(s.letzterSchuss);
+  s.blindBis = Math.fround(s.blindBis);
+  s.blindWeg = Math.fround(s.blindWeg);
   s.stufe = Math.fround(s.stufe);
   s.hitze = Math.fround(s.hitze);
   s.zoomAb = Math.fround(s.zoomAb);
@@ -274,6 +282,11 @@ export function aktiveWaffe(s: Spieler): number {
   return KEINE_WAFFE;
 }
 
+/** Was man in der Hand sieht: Waffe, Kapsel (`WAFFE_KAPSEL + Art`) oder KEINE_WAFFE für den Überlader. */
+export function inDerHand(s: Spieler): number {
+  return s.platz === PLATZ_KAPSEL ? WAFFE_KAPSEL + s.kapselWahl : aktiveWaffe(s);
+}
+
 export function aktiveWaffenDaten(s: Spieler, daten: Daten): WaffenDaten | null {
   const nr = aktiveWaffe(s);
   return nr === KEINE_WAFFE ? null : daten.waffen[nr]!;
@@ -287,7 +300,10 @@ export function waffenTempo(s: Spieler, daten: Daten): number {
   return daten.bewegung.tempoLaufen * faktor;
 }
 
-export function kapselZahl(s: Spieler, art: number): number {
+/** Nur die Taschen für Kapseln. */
+export type Kapseltaschen = Pick<Spieler, 'kapsel0' | 'kapsel1' | 'kapsel2' | 'kapsel3' | 'kapsel4'>;
+
+export function kapselZahl(s: Kapseltaschen, art: number): number {
   switch (art) {
     case 0:
       return s.kapsel0;
@@ -322,6 +338,6 @@ export function setzeKapselZahl(s: Spieler, art: number, zahl: number): void {
   }
 }
 
-export function kapselSumme(s: Spieler): number {
+export function kapselSumme(s: Kapseltaschen): number {
   return s.kapsel0 + s.kapsel1 + s.kapsel2 + s.kapsel3 + s.kapsel4;
 }

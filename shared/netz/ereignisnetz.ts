@@ -16,6 +16,7 @@ const E_AUFTRITT = 10;
 const E_EINSATZ = 11;
 const E_HOCH = 12;
 const E_FUNK = 13;
+const E_KAPSEL = 14;
 
 /** Spielernummer oder -1. */
 const nr8 = (n: number): number => (n < 0 ? 255 : n);
@@ -114,6 +115,12 @@ export function schreibeEreignis(w: Schreiber, e: Ereignis): void {
       w.u8(e.was);
       w.u8(e.wert);
       break;
+    case 'kapsel':
+      w.u8(E_KAPSEL);
+      w.u8(nr8(e.nr));
+      w.u8(e.kapsel | (e.was << 4));
+      schreibeOrt(w, e.x, e.y, e.z);
+      break;
     case 'hoch':
       w.u8(E_HOCH);
       schreibeOrt(w, e.x, e.y, e.z);
@@ -178,6 +185,11 @@ export function liesEreignis(r: Leser): Ereignis {
       return { art: 'einsatz', nr: r.u8(), was: r.u8(), x: liesOrt(r), y: liesOrt(r), z: liesOrt(r) };
     case E_FUNK:
       return { art: 'funk', nr: r.u8(), was: r.u8(), wert: r.u8() };
+    case E_KAPSEL: {
+      const nr = liesNr(r);
+      const k = r.u8();
+      return { art: 'kapsel', nr, kapsel: k & 15, was: k >> 4, x: liesOrt(r), y: liesOrt(r), z: liesOrt(r) };
+    }
     case E_HOCH:
       return { art: 'hoch', x: liesOrt(r), y: liesOrt(r), z: liesOrt(r) };
     default:
